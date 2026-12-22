@@ -90,6 +90,14 @@ nav em{position:absolute;top:7px;inset-inline-start:calc(50% + 6px);background:v
 .shot.zoom{overflow:auto;z-index:3;background:#170712}
 .shot.zoom img{width:230%;max-width:none;height:auto}
 .play{position:absolute;inset:auto 0 30px;margin:auto;width:max-content;display:flex;align-items:center;gap:8px;min-height:50px;padding:0 22px;border-radius:99px;background:#fff;color:var(--ink);font-weight:600}
+.tp{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink)}
+.tp svg{width:78px;height:78px;padding:22px;border-radius:50%;background:#fff;fill:currentColor;box-shadow:0 6px 30px rgba(0,0,0,.35)}
+.tp:after{content:"";position:absolute;width:52px;height:52px;border-radius:50%;border:4px solid rgba(255,255,255,.35);border-top-color:#fff;animation:sp .9s linear infinite;display:none}
+.playing .tp svg,.wait .tp svg{display:none}
+.wait .tp:after{display:block}
+@keyframes sp{to{transform:rotate(1turn)}}
+.again{margin:16px auto 0;background:#fff;color:var(--ink);font-weight:600;border-radius:99px;min-height:48px;padding:0 24px}
+.hv{position:absolute;inset:0;z-index:1;width:100%}
 .gal{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
 .gal::-webkit-scrollbar{display:none}
 .g{flex:0 0 100%;height:100%;scroll-snap-align:center;scroll-snap-stop:always}
@@ -135,6 +143,7 @@ nav em{position:absolute;top:7px;inset-inline-start:calc(50% + 6px);background:v
 <main id="home">
   <header class="hero">
     <video id="hv" muted loop playsinline preload="metadata"></video>
+    <button class="hv" data-reel="video" data-n="1" aria-label="شغّلي الفيديو" hidden></button>
     <div class="hero-in">
       <h1 class="name">إلينا</h1>
       <p>الأناقة تبدأ من التفاصيل. اسحبي بين الموديلات واحفظي اللي يعجبكِ.</p>
@@ -186,7 +195,7 @@ const tile=(n,k)=>`<button class="tile" data-reel="${k}" data-n="${n}">${media(n
 $('#stories').innerHTML=Object.entries(S).filter(([,s])=>s.cover).map(([k,s])=>`<button class="story" data-go="sec" data-k="${k}"><span><img src="${url(s.cover)}" alt=""></span>${s.name}</button>`).join('');
 $('#secs').innerHTML=Object.entries(S).map(([k,s])=>`<section class="sec"><div class="sec-h"><h2 class="name">${s.name}</h2>${s.list.length>3?`<button data-go="sec" data-k="${k}">شوفي الكل (${s.list.length})</button>`:''}</div><div class="rail ${s.lay}">${s.list.slice(0,s.lay==='duo'?12:8).map(n=>tile(n,k)).join('')}</div></section>`).join('');
 document.querySelectorAll('[data-wa=hi]').forEach(a=>a.href=wa('مرحباً، عندي استفسار'));
-const hv=$('#hv');if(P[94])hv.poster=url(94);if(P[1])hv.src=url(1);
+const hv=$('#hv');if(P[94])hv.poster=url(94);if(P[1]&&isV(1)){hv.src=url(1);$('.hv').hidden=false}
 if(!matchMedia('(prefers-reduced-motion:reduce)').matches)hv.play().catch(()=>{});
 
 function count(){const c=$('#cnt');c.hidden=!fav.length;c.textContent=fav.length}
@@ -231,7 +240,7 @@ function at(i){
   const el=$('#reel').querySelectorAll('.slide');
   el.forEach((x,j)=>{
     if(Math.abs(j-i)<=2){if(!x.innerHTML)x.innerHTML=slide(R[j])}else if(x.innerHTML)x.innerHTML='';
-    const v=x.querySelector('video');if(v){v.muted=!sound;if(j===i)v.play().catch(()=>{});else v.pause()}
+    const v=x.querySelector('video');if(v){v.muted=!sound;if(j===i)start(v);else v.pause()}
     if(j!==i&&x.dataset.pl){delete x.dataset.pl;x.innerHTML=slide(R[j])}
     if(j!==i)x.querySelector('.zoom')?.classList.remove('zoom');
   });
@@ -240,10 +249,15 @@ function at(i){
 }
 const info=n=>{const p=P[n],t=[p.price&&esc(p.price)+' ريال',p.sizes&&'المقاسات: '+esc(p.sizes)].filter(Boolean).join('، ');return t?`<p class="info">${t}</p>`:''};
 const gal=n=>{const a=[url(n),...(P[n].m||[]).map(f=>new URL(f,location.origin+location.pathname).href)],alt=`${secOf(n).name}، موديل ${pad(n)}`;return a.length<2?`<img src="${a[0]}" alt="${alt}">`:`<div class="gal">${a.map((u,i)=>`<div class="g${i?'':' cur'}"><img src="${u}" alt="${alt}، صورة ${i+1}"></div>`).join('')}</div><div class="dots">${a.map((u,i)=>`<button data-dot="${i}" class="${i?'':'cur'}" aria-label="صورة ${i+1}"></button>`).join('')}</div>`};
-const NOPLAY=`onerror="this.outerHTML='<p class=bad>متصفحكِ ما يشغّل هذا الفيديو. راسلينا على واتساب ونرسله لكِ.</p>'"`;
+/* الفيديو: زر تشغيل واضح لو وقف، ودائرة تحميل لو تأخر، ورسالة لو ما اشتغل */
+const vid=(u,m)=>`<video src="${u}#t=0.01" loop playsinline preload="auto" ${m?'muted':''}></video><button class="tp" data-tap aria-label="تشغيل أو إيقاف الفيديو">${ico('play')}</button>`;
+const mark=(v,c)=>{const s=v.closest?.('.shot');if(s){s.classList.toggle('playing',c==='playing');s.classList.toggle('wait',c==='wait')}};
+function start(v){if(!v.paused&&v.readyState>2)return;mark(v,'wait');v.play().catch(()=>{if(v.isConnected&&v.paused&&!v.error)mark(v,'')})}
+[['playing','playing'],['pause',''],['waiting','wait']].forEach(([e,c])=>document.addEventListener(e,x=>{if(x.target.tagName==='VIDEO'&&!(e==='waiting'&&x.target.paused))mark(x.target,c)},true));
+document.addEventListener('error',e=>{const v=e.target,s=v.tagName==='VIDEO'&&v.closest('.shot');if(!s)return;mark(v,'');s.innerHTML=`<div class="bad"><p>ما اشتغل الفيديو. تأكدي من الاتصال وجرّبي مرة ثانية، أو راسلينا على واتساب ونرسله لكِ.</p><button class="again" data-again="${esc(v.currentSrc||v.src)}">جرّبي مرة ثانية</button></div>`},true);
 function slide(n){
   const u=url(n),v=isV(n);
-  return `${v?'':`<img class="blur" src="${u}" alt="">`}<div class="shot">${v?`<video src="${u}" loop playsinline muted ${NOPLAY}></video>`:`${gal(n)}${P[n].v?`<button class="play" data-play="${n}">${ico('play')}شغّلي الفيديو</button>`:''}`}</div>
+  return `${v?'':`<img class="blur" src="${u}" alt="">`}<div class="shot">${v?`${vid(u,1)}`:`${gal(n)}${P[n].v?`<button class="play" data-play="${n}">${ico('play')}شغّلي الفيديو</button>`:''}`}</div>
   <div class="side">${v?`<button data-snd aria-label="تشغيل أو كتم الصوت">${ico(sound?'snd':'mute')}</button>`:`<button data-zoom aria-label="تكبير الصورة">${ico('zoom')}</button>`}<button data-share="${n}" aria-label="مشاركة">${ico('share')}</button><button data-fav="${n}" aria-label="حفظ في المفضلة" aria-pressed="${fav.includes(n)}" class="${fav.includes(n)?'on':''}">${ico('heart')}</button></div>
   <div class="cap"><div><span class="name">${secOf(n).name}</span><small>موديل ${pad(n)}</small></div>${info(n)}<a class="wa" target="_blank" rel="noopener" href="${ask(n)}">${ico('wa')}استفسري عن هذا الموديل</a></div>`;
 }
@@ -256,7 +270,9 @@ document.addEventListener('click',async e=>{
   else if(d.go)go({v:d.go,k:d.k});
   else if(d.fav){const on=toggle(+d.fav);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);toast(on?'انحفظ في مفضلتكِ':'انشال من المفضلة')}
   else if(d.dot){const g=b.closest('.shot').querySelectorAll('.g')[+d.dot];g.parentNode.scrollTo({left:g.offsetLeft-g.parentNode.offsetLeft,behavior:'smooth'})}
-  else if(d.play){const x=b.closest('.slide'),s=x.querySelector('.shot');x.dataset.pl=1;x.querySelector('[data-zoom]').remove();s.classList.remove('zoom');s.innerHTML=`<video src="${new URL(P[d.play].v,location.origin+location.pathname).href}" loop playsinline controls ${NOPLAY}></video>`;s.firstChild.play().catch(()=>{})}
+  else if(d.play){const x=b.closest('.slide'),s=x.querySelector('.shot');x.dataset.pl=1;x.querySelector('[data-zoom]').remove();s.classList.remove('zoom');s.innerHTML=vid(new URL(P[d.play].v,location.origin+location.pathname).href);start(s.firstChild)}
+  else if('tap' in d){const v=b.previousElementSibling;if(v.paused)start(v);else v.pause()}
+  else if(d.again){const s=b.closest('.shot');s.innerHTML=vid(d.again.split('#')[0],!sound);start(s.firstChild)}
   else if('zoom' in d){const s=b.closest('.slide').querySelector('.shot'),z=s.classList.toggle('zoom'),cg=s.querySelector('.g.cur');if(!z&&cg)cg.parentNode.scrollLeft=cg.offsetLeft;if(z){s.scrollLeft=-(s.scrollWidth-s.clientWidth)/2;s.scrollTop=(s.scrollHeight-s.clientHeight)/4}}
   else if('snd' in d){sound=!sound;document.querySelectorAll('.reel video').forEach(v=>v.muted=!sound);document.querySelectorAll('[data-snd] use').forEach(u=>u.setAttribute('href',sound?'#i-snd':'#i-mute'))}
   else if(d.share){const u=location.href.split('#')[0]+'#m-'+pad(+d.share);try{if(navigator.share)await navigator.share({title:'إلينا، موديل '+pad(+d.share),url:u});else{await navigator.clipboard.writeText(u);toast('انتسخ الرابط')}}catch(x){}}
