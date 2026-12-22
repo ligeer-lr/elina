@@ -92,6 +92,7 @@ nav em{position:absolute;top:7px;inset-inline-start:calc(50% + 6px);background:v
 .cap{position:absolute;inset:auto 0 0;padding:14px 18px calc(18px + var(--safe));max-width:560px;margin:auto}
 .cap div{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px}
 .cap .name{font-size:25px}
+.cap .info{margin:-6px 0 12px;font-weight:500}
 .cap small{font-size:15px;font-variant-numeric:tabular-nums;color:#f3dfeb}
 .side{position:absolute;z-index:4;inset-inline-end:12px;bottom:calc(164px + var(--safe));display:grid;gap:12px}
 .side button,.x{width:50px;height:50px;border-radius:50%;background:rgba(43,15,36,.72);color:#fff;display:grid;place-items:center}
@@ -146,42 +147,19 @@ nav em{position:absolute;top:7px;inset-inline-start:calc(50% + 6px);background:v
   <a data-wa="hi" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-wa"/></svg>واتساب</a>
 </nav>
 
-<script>
-/* ====== الإعدادات: عدّل من هنا ====== */
+<script type="module">
+/* رقم الواتساب. المنتجات والأقسام في products.json وتتعدل من صفحة الموظف */
 const PHONE='966553846902';
-const MEDIA='https://shop.faraj.top/88/';
-/* الأقسام: المفتاح، الاسم، شكل العرض، صورة الدائرة، أرقام الموديلات */
-const SECTIONS=[
- ['winter','بيجامات شتوية','big',5,'4-27'],
- ['pj','بيجامات ناعمة','duo',33,'28-38,51-58,83-90,94,96,97'],
- ['kids','أطفال','arch',68,'39,62-71,91,92,100'],
- ['night','فساتين نوم','duo',75,'59-61,72-77'],
- ['skirt','تنانير','arch',81,'41,43-47,79-81,99'],
- ['dress','فساتين','big',50,'48-50,82'],
- ['pants','بناطيل','big',101,'42,78,93,101'],
- ['top','بلايز وأطقم','big',98,'40,98'],
- ['video','بالفيديو','big',0,'1-3'],
- ['hat','قبعات','big',95,'95']
-];
-/* ملفات الموديلات بالترتيب من 001 */
-const FILES=`videos/1794747272_6af9ab882a97b.mp4 videos/1794747568_6af9acb09aaf4.mov videos/1794746901_6af9aa15a7cbe.mov
-1794347475_6af391d35faa9 1794347492_6af391e4c0220 1794347509_6af391f51b30b 1794255384_6af22a1800576 1794347525_6af392051dca7 1794347539_6af3921379e7f 1794347557_6af39225c774f
-1794347570_6af39232a30a9 1794347583_6af3923f92904 1794347602_6af39252c1dff 1794347616_6af392601b75e 1794347628_6af3926cf05ee 1794347644_6af3927c9597f 1794347660_6af3928c60718 1794347673_6af392993794f 1794347685_6af392a508c8d 1794347697_6af392b179647
-1794347714_6af392c249a16 1794347726_6af392ce7af98 1794347737_6af392d9cd8a6 1794347750_6af392e6e52c5 1794347767_6af392f7405ec 1794347779_6af39303eeb27 1794347794_6af39312384b5 1794347947_6af393ab6a69f 1794347965_6af393bdcfd44 1794347984_6af393d0f386c
-1794348002_6af393e24182d 1794348019_6af393f37a021 1794348037_6af394051e211 1794348056_6af394188470f 1794348077_6af3942d78153 1794348095_6af3943f4e587 1794348111_6af3944f6db5d 1794348127_6af3945f90d65 1794348172_6af3948c18ad7 1794348403_6af3957331338
-1794348421_6af3958505be3 1794348438_6af3959628686 1794348453_6af395a5d344f 1794348469_6af395b567d66 1794348495_6af395cf7fb28 1794348513_6af395e12c0ed 1794348528_6af395f0d4604 1794348543_6af395fff3bc4 1794348561_6af396113ccf6 1794348577_6af39621c9b99
-1794348986_6af397bae5866 1794348996_6af397c414bb5 1794349009_6af397d11f6c6 1794349020_6af397dc1cf4b 1794349030_6af397e61ac29 1794349041_6af397f1969b4 1794349056_6af3980044c14 1794349093_6af39825148c8 1794349102_6af3982ebb34e 1794349112_6af39838b2a84
-1794349130_6af3984a3587f 1794349144_6af398584debb 1794349154_6af39862b4748 1794349163_6af3986bf4053 1794349174_6af398762a86b 1794349183_6af3987f91389 1794349195_6af3988b1cab6 1794349204_6af39894ce721 1794349216_6af398a0185ce 1794349233_6af398b117bc5
-1794349245_6af398bd1029d 1794349265_6af398d1e3dfa 1794349275_6af398dbd38bf 1794349287_6af398e75515e 1794349302_6af398f69706f 1794349313_6af3990182b1c 1794349325_6af3990da3948 1794349501_6af399bd6d700 1794349600_6af39a20b7188 1794349601_6af39a21cfe35
-1794349616_6af39a308bd5e 1794349627_6af39a3bc1bd5 1794349663_6af39a5f2e2de 1794349675_6af39a6bd7397 1794349686_6af39a764a608 1794349695_6af39a7f11942 1794349703_6af39a8769620 1794349713_6af39a910ecd4 1794349742_6af39aae83921 1794349750_6af39ab69dff9
-1794349822_6af39afe98cbe 1794349832_6af39b0845795 1794349956_6af39b8478bbd 1794350003_6af39bb371c09 1795094303_6afef71f70ea3 1794350100_6af39c141b83c 1794350120_6af39c28eb808 1794350519_6af39db71aad1 1794350590_6af39dfe17115 1794349840_6af39b10eed3d 1794349914_6af39b5a13274`.trim().split(/\s+/);
-/* ====== نهاية الإعدادات ====== */
-
 const $=s=>document.querySelector(s),pad=n=>String(n).padStart(3,'0');
-const url=n=>MEDIA+(FILES[n-1].includes('/')?FILES[n-1]:'ss1/'+FILES[n-1]+'.jpeg');
-const isV=n=>FILES[n-1].includes('/');
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let D;
+try{const r=await fetch('products.json?t='+Math.floor(Date.now()/60000));if(!r.ok)throw 0;D=await r.json()}
+catch(e){$('#msg').textContent='ما قدرنا نحمّل الموديلات. تأكدي من الاتصال وحدّثي الصفحة.';throw e}
+const P=Object.fromEntries(D.products.map(p=>[p.n,p]));
+const url=n=>new URL(P[n].f,location.origin+location.pathname).href;
+const isV=n=>/\.(mp4|mov|webm)$/i.test(P[n].f);
 const S={};
-SECTIONS.forEach(([k,name,lay,cover,r])=>S[k]={name,lay,cover,list:r.split(',').flatMap(x=>{const[a,b=a]=x.split('-').map(Number);return Array.from({length:b-a+1},(_,i)=>a+i)})});
+D.sections.forEach(s=>{const list=D.products.filter(p=>p.s===s.k).map(p=>p.n);if(list.length)S[s.k]={name:s.name,lay:s.lay,cover:s.cover&&(list.includes(s.cover)?s.cover:list.find(n=>!isV(n))),list}});
 const secOf=n=>Object.values(S).find(s=>s.list.includes(n));
 const ALL=Object.values(S).flatMap(s=>s.list);
 let fav=[];try{fav=(JSON.parse(localStorage.getItem('elina-fav'))||[]).filter(n=>ALL.includes(n))}catch(e){}
@@ -195,7 +173,7 @@ const tile=(n,k)=>`<button class="tile" data-reel="${k}" data-n="${n}">${media(n
 $('#stories').innerHTML=Object.entries(S).filter(([,s])=>s.cover).map(([k,s])=>`<button class="story" data-go="sec" data-k="${k}"><span><img src="${url(s.cover)}" alt=""></span>${s.name}</button>`).join('');
 $('#secs').innerHTML=Object.entries(S).map(([k,s])=>`<section class="sec"><div class="sec-h"><h2 class="name">${s.name}</h2>${s.list.length>3?`<button data-go="sec" data-k="${k}">شوفي الكل (${s.list.length})</button>`:''}</div><div class="rail ${s.lay}">${s.list.slice(0,s.lay==='duo'?12:8).map(n=>tile(n,k)).join('')}</div></section>`).join('');
 document.querySelectorAll('[data-wa=hi]').forEach(a=>a.href=wa('مرحباً، عندي استفسار'));
-const hv=$('#hv');hv.poster=url(94);hv.src=url(1);
+const hv=$('#hv');if(P[94])hv.poster=url(94);if(P[1])hv.src=url(1);
 if(!matchMedia('(prefers-reduced-motion:reduce)').matches)hv.play().catch(()=>{});
 
 function count(){const c=$('#cnt');c.hidden=!fav.length;c.textContent=fav.length}
@@ -246,11 +224,12 @@ function at(i){
   $('.pos').textContent=`${i+1} / ${R.length}`;
   history.replaceState({...history.state,n:R[i]},'','#m-'+pad(R[i]));
 }
+const info=n=>{const p=P[n],t=[p.price&&esc(p.price)+' ريال',p.sizes&&'المقاسات: '+esc(p.sizes)].filter(Boolean).join('، ');return t?`<p class="info">${t}</p>`:''};
 function slide(n){
   const u=url(n),v=isV(n);
   return `${v?'':`<img class="blur" src="${u}" alt="">`}<div class="shot">${v?`<video src="${u}" loop playsinline muted onerror="this.outerHTML='<p class=bad>متصفحكِ ما يشغّل هذا الفيديو. راسلينا على واتساب ونرسله لكِ.</p>'"></video>`:`<img src="${u}" alt="${secOf(n).name}، موديل ${pad(n)}">`}</div>
   <div class="side">${v?`<button data-snd aria-label="تشغيل أو كتم الصوت">${ico(sound?'snd':'mute')}</button>`:`<button data-zoom aria-label="تكبير الصورة">${ico('zoom')}</button>`}<button data-share="${n}" aria-label="مشاركة">${ico('share')}</button><button data-fav="${n}" aria-label="حفظ في المفضلة" aria-pressed="${fav.includes(n)}" class="${fav.includes(n)?'on':''}">${ico('heart')}</button></div>
-  <div class="cap"><div><span class="name">${secOf(n).name}</span><small>موديل ${pad(n)}</small></div><a class="wa" target="_blank" rel="noopener" href="${ask(n)}">${ico('wa')}استفسري عن هذا الموديل</a></div>`;
+  <div class="cap"><div><span class="name">${secOf(n).name}</span><small>موديل ${pad(n)}</small></div>${info(n)}<a class="wa" target="_blank" rel="noopener" href="${ask(n)}">${ico('wa')}استفسري عن هذا الموديل</a></div>`;
 }
 
 document.addEventListener('click',async e=>{
@@ -264,7 +243,7 @@ document.addEventListener('click',async e=>{
   else if('snd' in d){sound=!sound;document.querySelectorAll('.reel video').forEach(v=>v.muted=!sound);document.querySelectorAll('[data-snd] use').forEach(u=>u.setAttribute('href',sound?'#i-snd':'#i-mute'))}
   else if(d.share){const u=location.href.split('#')[0]+'#m-'+pad(+d.share);try{if(navigator.share)await navigator.share({title:'إلينا، موديل '+pad(+d.share),url:u});else{await navigator.clipboard.writeText(u);toast('انتسخ الرابط')}}catch(x){}}
 });
-$('#find').addEventListener('submit',e=>{e.preventDefault();const n=+$('#q').value.replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).trim(),ok=ALL.includes(n);$('#msg').textContent=ok?'':`ما لقينا هذا الرقم. الموديلات من 1 إلى ${FILES.length}.`;if(ok){$('#q').blur();go({v:'reel',k:Object.keys(S).find(k=>S[k].list.includes(n)),n})}});
+$('#find').addEventListener('submit',e=>{e.preventDefault();const n=+$('#q').value.replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).trim(),ok=ALL.includes(n);$('#msg').textContent=ok?'':'ما لقينا موديل بهذا الرقم.';if(ok){$('#q').blur();go({v:'reel',k:Object.keys(S).find(k=>S[k].list.includes(n)),n})}});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&(history.state?.v||'home')!=='home')history.back()});
 addEventListener('popstate',e=>show(e.state));
 addEventListener('resize',()=>{const s=$('.reel-s');if(s&&history.state?.n)s.scrollTop=R.indexOf(history.state.n)*s.clientHeight});
