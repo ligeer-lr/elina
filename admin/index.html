@@ -35,6 +35,13 @@ input[type=text],input[type=password],input[type=search]{width:100%;height:50px;
 .pick small{display:block;font-weight:400;font-size:14px;color:var(--mute)}
 .pick:focus-within{outline:3px solid var(--rose)}
 .pick input{position:absolute;opacity:0;width:1px;height:1px}
+.vid{display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer;margin:14px 0 0}
+.vid input{position:absolute;opacity:0;width:1px;height:1px}
+.vid:focus-within{outline:3px solid var(--rose)}
+.has{display:flex;align-items:center;gap:12px;margin-top:14px}
+.has video{width:64px;height:80px;object-fit:cover;border-radius:10px;background:var(--soft)}
+dialog .has .del{width:auto;margin:0}
+.has span{flex:1;font-weight:500}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:#fff;font-size:15px}
 .chips [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
@@ -156,10 +163,18 @@ const med=(u,v)=>v?`<video src="${esc(u)}#t=0.1" muted playsinline preload="meta
 const chips=(sel,attr)=>D.sections.filter(s=>s.k!=='video').map(s=>`<button type="button" ${attr}="${esc(s.k)}" aria-pressed="${s.k===sel}">${esc(s.name)}</button>`).join('');
 const fields=(p,i)=>`<div class="two"><div><label for="p${i}">السعر (اختياري)</label><input id="p${i}" data-f="price" type="text" inputmode="decimal" maxlength="12" value="${esc(p.price)}"></div><div><label for="z${i}">المقاسات (اختياري)</label><input id="z${i}" data-f="sizes" type="text" maxlength="60" placeholder="S, M, L" value="${esc(p.sizes)}"></div></div>`;
 
+const vbox=u=>u?`<div class="has"><video src="${esc(u)}#t=0.1" muted playsinline preload="metadata"></video><span>الفيديو مضاف</span><button type="button" class="del" data-novid>إزالة الفيديو</button></div>`:`<label class="sec2 vid">+ إضافة فيديو (اختياري)<input type="file" accept="video/mp4,video/quicktime" data-vid></label>`;
+async function vfile(f){
+  if(!f.type.startsWith('video/'))throw 'اختر ملف فيديو.';
+  if(f.size>MAXV*1048576)throw `الفيديو أكبر من ${MAXV} ميقا. قصّره وجرّب مرة ثانية.`;
+  return {url:URL.createObjectURL(f),b64:await b64(f),path:fname(f.type==='video/quicktime'?'mov':'mp4')};
+}
+const fname=x=>`media/${Date.now().toString(36)}${Math.random().toString(36).slice(2,8)}.${x}`;
+
 function draw(){drawAdd();drawAll()}
 function drawAdd(){
   $('#allsec').hidden=Q.length<2;$('#bulk').innerHTML=chips(cur,'data-bulk');
-  $('#list').innerHTML=Q.map((q,i)=>`<article class="card" data-i="${i}"><div class="top">${med(q.url,q.v)}<div><b>موديل جديد</b><span>${q.s?esc(D.sections.find(s=>s.k===q.s).name):'اختر القسم'}</span></div><button class="del" data-rm="${i}">إزالة</button></div><p class="lab">القسم</p><div class="chips">${chips(q.s,'data-one')}</div><label for="n${i}">رقم الموديل</label><input id="n${i}" data-f="n" type="text" inputmode="numeric" maxlength="9" placeholder="اتركه فاضي ونعطيه رقم تلقائي" value="${esc(q.n)}">${fields(q,i)}</article>`).join('');
+  $('#list').innerHTML=Q.map((q,i)=>`<article class="card" data-i="${i}"><div class="top">${med(q.url,q.v)}<div><b>موديل جديد</b><span>${q.s?esc(D.sections.find(s=>s.k===q.s).name):'اختر القسم'}</span></div><button class="del" data-rm="${i}">إزالة</button></div><p class="lab">القسم</p><div class="chips">${chips(q.s,'data-one')}</div><label for="n${i}">رقم الموديل</label><input id="n${i}" data-f="n" type="text" inputmode="numeric" maxlength="9" placeholder="اتركه فاضي ونعطيه رقم تلقائي" value="${esc(q.n)}">${fields(q,i)}${q.v?'':vbox(q.vid&&q.vid.url)}</article>`).join('');
   bar();
 }
 function bar(){
@@ -193,7 +208,7 @@ $('#files').addEventListener('change',async e=>{
     try{
       if(v&&f.size>MAXV*1048576){bad.push(`الفيديو ${f.name} أكبر من ${MAXV} ميقا`);continue}
       const blob=v?f:await shrink(f),ext=v?(f.type==='video/quicktime'?'mov':'mp4'):'jpg';
-      Q.push({v,url:URL.createObjectURL(blob),s:cur,n:'',price:'',sizes:'',file:{b64:await b64(blob),path:`media/${Date.now().toString(36)}${Math.random().toString(36).slice(2,8)}.${ext}`}});
+      Q.push({v,url:URL.createObjectURL(blob),s:cur,n:'',price:'',sizes:'',file:{b64:await b64(blob),path:fname(ext)}});
     }catch(x){bad.push(`ما قدرنا نفتح ${f.name}`)}
   }
   note(bad.join('، '),true);drawAdd();
@@ -210,11 +225,11 @@ $('#pub').addEventListener('click',async()=>{
   }
   busy=true;bar();
   try{
-    const nums=await commit(items.map(q=>q.file),d=>{
+    const nums=await commit(items.flatMap(q=>q.vid?[q.file,q.vid]:[q.file]),d=>{
       const used=new Set(d.products.map(p=>p.n));
       for(const n of seen){if(used.has(n))throw stop(`رقم ${pad(n)} انحجز قبل شوي لموديل ثاني. اكتب رقم غيره.`);used.add(n)}
       const auto=()=>{while(used.has(d.next))d.next++;used.add(d.next);return d.next++};
-      const add=items.map(q=>{const p={n:+west(q.n)||auto(),s:q.s,f:q.file.path};if(q.price.trim())p.price=q.price.trim();if(q.sizes.trim())p.sizes=q.sizes.trim();return p});
+      const add=items.map(q=>{const p={n:+west(q.n)||auto(),s:q.s,f:q.file.path};if(q.vid)p.v=q.vid.path;if(q.price.trim())p.price=q.price.trim();if(q.sizes.trim())p.sizes=q.sizes.trim();return p});
       d.products.unshift(...add);return add.map(p=>pad(p.n));
     },items.length===1?'إضافة موديل':`إضافة ${items.length} موديلات`);
     items.forEach(q=>URL.revokeObjectURL(q.url));Q=Q.filter(q=>!items.includes(q));busy=false;draw();
@@ -224,11 +239,14 @@ $('#pub').addEventListener('click',async()=>{
 
 function edit(n){
   const p={...D.products.find(x=>x.n===n)},d=$('#ed');
-  d.innerHTML=`<div class="top">${med(src(p.f),isV(p.f))}<div><b>موديل ${pad(n)}</b></div></div><p class="lab">القسم</p><div class="chips">${chips(p.s,'data-one')}</div>${fields(p,'e')}<div id="em" role="status"></div><button class="pri" id="es">حفظ التعديل</button><button class="sec2" id="ec">إلغاء</button><button class="del" id="ex">حذف الموديل</button>`;
-  const run=async(change,msg,done)=>{const all=d.querySelectorAll('button,input');all.forEach(b=>b.disabled=true);$('#em').innerHTML='<p class="note">جاري الحفظ…</p>';try{await commit([],change,msg);d.close();draw();note(done+' يظهر للعميلات خلال دقيقة أو دقيقتين.')}catch(e){all.forEach(b=>b.disabled=false);$('#em').innerHTML=`<p class="note bad">${esc(why(e))}</p>`}};
+  d.innerHTML=`<div class="top">${med(src(p.f),isV(p.f))}<div><b>موديل ${pad(n)}</b></div></div><p class="lab">القسم</p><div class="chips">${chips(p.s,'data-one')}</div>${fields(p,'e')}${isV(p.f)?'':'<div id="ev"></div>'}<div id="em" role="status"></div><button class="pri" id="es">حفظ التعديل</button><button class="sec2" id="ec">إلغاء</button><button class="del" id="ex">حذف الموديل</button>`;
+  let vid=null;const ev=$('#ev'),showv=()=>{if(ev)ev.innerHTML=vbox(vid?vid.url:p.v&&src(p.v))};showv();
+  if(ev){ev.onclick=e=>{if(e.target.closest('[data-novid]')){vid=null;delete p.v;showv()}};
+    ev.onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{vid=await vfile(f);$('#em').innerHTML=''}catch(x){$('#em').innerHTML=`<p class="note bad">${esc(typeof x==='string'?x:'ما قدرنا نفتح الفيديو.')}</p>`}showv()}}
+  const run=async(change,msg,done,files=[])=>{const all=d.querySelectorAll('button,input');all.forEach(b=>b.disabled=true);$('#em').innerHTML='<p class="note">جاري الحفظ…</p>';try{await commit(files,change,msg);d.close();draw();note(done+' يظهر للعميلات خلال دقيقة أو دقيقتين.')}catch(e){all.forEach(b=>b.disabled=false);$('#em').innerHTML=`<p class="note bad">${esc(why(e))}</p>`}};
   d.querySelectorAll('[data-one]').forEach(b=>b.onclick=()=>{p.s=b.dataset.one;d.querySelectorAll('[data-one]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
   $('#ec').onclick=()=>d.close();
-  $('#es').onclick=()=>{const g=f=>d.querySelector(`[data-f=${f}]`).value.trim(),pr=g('price'),sz=g('sizes');run(x=>{const t=x.products.find(y=>y.n===n);if(!t)return;t.s=p.s;pr?t.price=pr:delete t.price;sz?t.sizes=sz:delete t.sizes},'تعديل موديل '+pad(n),`انحفظ تعديل موديل ${pad(n)}.`)};
+  $('#es').onclick=()=>{const g=f=>d.querySelector(`[data-f=${f}]`).value.trim(),pr=g('price'),sz=g('sizes');run(x=>{const t=x.products.find(y=>y.n===n);if(!t)return;t.s=p.s;pr?t.price=pr:delete t.price;sz?t.sizes=sz:delete t.sizes;const vp=vid?vid.path:p.v;vp?t.v=vp:delete t.v},'تعديل موديل '+pad(n),`انحفظ تعديل موديل ${pad(n)}.`,vid?[vid]:[])};
   let sure=false;$('#ex').onclick=e=>{if(!sure){sure=true;e.target.textContent='متأكد؟ اضغط مرة ثانية للحذف';return}run(x=>{x.products=x.products.filter(y=>y.n!==n)},'حذف موديل '+pad(n),`انحذف موديل ${pad(n)}.`)};
   d.showModal();
 }
@@ -238,11 +256,18 @@ document.addEventListener('click',e=>{
   if(d.tab){document.querySelectorAll('[data-tab]').forEach(t=>t.setAttribute('aria-selected',t===b));$('#add').hidden=d.tab!=='add';$('#all').hidden=d.tab!=='all';note('');draw()}
   else if(d.bulk){cur=d.bulk;Q.forEach(q=>q.s=cur);drawAdd()}
   else if(d.one){Q[+b.closest('.card').dataset.i].s=d.one;drawAdd()}
+  else if('novid' in d){Q[+b.closest('.card').dataset.i].vid=null;drawAdd()}
   else if(d.rm){URL.revokeObjectURL(Q[+d.rm].url);Q.splice(+d.rm,1);drawAdd()}
   else if('fil' in d){fil=d.fil;$('#q').value='';drawAll()}
   else if(d.ed)edit(+d.ed);
 });
 $('#list').addEventListener('input',e=>{const f=e.target.dataset.f;if(f)Q[+e.target.closest('.card').dataset.i][f]=e.target.value});
+$('#list').addEventListener('change',async e=>{
+  const t=e.target;if(!('vid' in t.dataset)||!t.files[0])return;
+  const q=Q[+t.closest('.card').dataset.i];note('جاري تجهيز الفيديو…');
+  try{q.vid=await vfile(t.files[0]);note('')}catch(x){note(typeof x==='string'?x:'ما قدرنا نفتح الفيديو.',true)}
+  drawAdd();
+});
 $('#q').addEventListener('input',drawAll);
 /* المفتاح محفوظ في login.json مشفّر، وما ينفتح إلا بالاسم والرمز */
 const ITER=1000000,enc=new TextEncoder;

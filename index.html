@@ -89,6 +89,7 @@ nav em{position:absolute;top:7px;inset-inline-start:calc(50% + 6px);background:v
 .shot img,.shot video{object-fit:contain;background:none}
 .shot.zoom{overflow:auto;z-index:3;background:#170712}
 .shot.zoom img{width:230%;max-width:none;height:auto}
+.play{position:absolute;inset:auto 0 18px;margin:auto;width:max-content;display:flex;align-items:center;gap:8px;min-height:50px;padding:0 22px;border-radius:99px;background:#fff;color:var(--ink);font-weight:600}
 .cap{position:absolute;inset:auto 0 0;padding:14px 18px calc(18px + var(--safe));max-width:560px;margin:auto}
 .cap div{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px}
 .cap .name{font-size:25px}
@@ -159,15 +160,15 @@ const P=Object.fromEntries(D.products.map(p=>[p.n,p]));
 const url=n=>new URL(P[n].f,location.origin+location.pathname).href;
 const isV=n=>/\.(mp4|mov|webm)$/i.test(P[n].f);
 const S={};
-D.sections.forEach(s=>{const list=D.products.filter(p=>p.s===s.k).map(p=>p.n);if(list.length)S[s.k]={name:s.name,lay:s.lay,cover:s.cover&&(list.includes(s.cover)?s.cover:list.find(n=>!isV(n))),list}});
-const secOf=n=>Object.values(S).find(s=>s.list.includes(n));
-const ALL=Object.values(S).flatMap(s=>s.list);
+D.sections.forEach(s=>{const list=D.products.filter(p=>p.s===s.k||s.k==='video'&&(p.v||isV(p.n))).map(p=>p.n);if(list.length)S[s.k]={name:s.name,lay:s.lay,cover:s.cover&&(list.includes(s.cover)?s.cover:list.find(n=>!isV(n))),list}});
+const secOf=n=>S[P[n].s];
+const ALL=[...new Set(Object.values(S).flatMap(s=>s.list))];
 let fav=[];try{fav=(JSON.parse(localStorage.getItem('elina-fav'))||[]).filter(n=>ALL.includes(n))}catch(e){}
 const listOf=k=>k==='all'?ALL:k==='fav'?[...fav]:S[k].list;
 const ico=i=>`<svg aria-hidden="true"><use href="#i-${i}"/></svg>`;
 const wa=t=>`https://wa.me/${PHONE}?text=${encodeURIComponent(t)}`;
 const ask=n=>wa(`مرحباً، أستفسر عن الموديل: ${pad(n)}\n${url(n)}`);
-const media=n=>isV(n)?`<video src="${url(n)}#t=0.1" muted playsinline preload="metadata" onerror="this.parentNode.remove()"></video><i>${ico('play')}</i>`:`<img src="${url(n)}" alt="${secOf(n).name}، موديل ${pad(n)}" loading="lazy" decoding="async">`;
+const media=n=>isV(n)?`<video src="${url(n)}#t=0.1" muted playsinline preload="metadata" onerror="this.parentNode.remove()"></video><i>${ico('play')}</i>`:`<img src="${url(n)}" alt="${secOf(n).name}، موديل ${pad(n)}" loading="lazy" decoding="async">${P[n].v?`<i>${ico('play')}</i>`:''}`;
 const tile=(n,k)=>`<button class="tile" data-reel="${k}" data-n="${n}">${media(n)}<b>${pad(n)}</b></button>`;
 
 $('#stories').innerHTML=Object.entries(S).filter(([,s])=>s.cover).map(([k,s])=>`<button class="story" data-go="sec" data-k="${k}"><span><img src="${url(s.cover)}" alt=""></span>${s.name}</button>`).join('');
@@ -219,15 +220,17 @@ function at(i){
   el.forEach((x,j)=>{
     if(Math.abs(j-i)<=2){if(!x.innerHTML)x.innerHTML=slide(R[j])}else if(x.innerHTML)x.innerHTML='';
     const v=x.querySelector('video');if(v){v.muted=!sound;if(j===i)v.play().catch(()=>{});else v.pause()}
+    if(j!==i&&x.dataset.pl){delete x.dataset.pl;x.innerHTML=slide(R[j])}
     if(j!==i)x.querySelector('.zoom')?.classList.remove('zoom');
   });
   $('.pos').textContent=`${i+1} / ${R.length}`;
   history.replaceState({...history.state,n:R[i]},'','#m-'+pad(R[i]));
 }
 const info=n=>{const p=P[n],t=[p.price&&esc(p.price)+' ريال',p.sizes&&'المقاسات: '+esc(p.sizes)].filter(Boolean).join('، ');return t?`<p class="info">${t}</p>`:''};
+const NOPLAY=`onerror="this.outerHTML='<p class=bad>متصفحكِ ما يشغّل هذا الفيديو. راسلينا على واتساب ونرسله لكِ.</p>'"`;
 function slide(n){
   const u=url(n),v=isV(n);
-  return `${v?'':`<img class="blur" src="${u}" alt="">`}<div class="shot">${v?`<video src="${u}" loop playsinline muted onerror="this.outerHTML='<p class=bad>متصفحكِ ما يشغّل هذا الفيديو. راسلينا على واتساب ونرسله لكِ.</p>'"></video>`:`<img src="${u}" alt="${secOf(n).name}، موديل ${pad(n)}">`}</div>
+  return `${v?'':`<img class="blur" src="${u}" alt="">`}<div class="shot">${v?`<video src="${u}" loop playsinline muted ${NOPLAY}></video>`:`<img src="${u}" alt="${secOf(n).name}، موديل ${pad(n)}">${P[n].v?`<button class="play" data-play="${n}">${ico('play')}شغّلي الفيديو</button>`:''}`}</div>
   <div class="side">${v?`<button data-snd aria-label="تشغيل أو كتم الصوت">${ico(sound?'snd':'mute')}</button>`:`<button data-zoom aria-label="تكبير الصورة">${ico('zoom')}</button>`}<button data-share="${n}" aria-label="مشاركة">${ico('share')}</button><button data-fav="${n}" aria-label="حفظ في المفضلة" aria-pressed="${fav.includes(n)}" class="${fav.includes(n)?'on':''}">${ico('heart')}</button></div>
   <div class="cap"><div><span class="name">${secOf(n).name}</span><small>موديل ${pad(n)}</small></div>${info(n)}<a class="wa" target="_blank" rel="noopener" href="${ask(n)}">${ico('wa')}استفسري عن هذا الموديل</a></div>`;
 }
@@ -239,6 +242,7 @@ document.addEventListener('click',async e=>{
   else if(d.go==='home'){if((history.state?.v||'home')==='home')scrollTo(0,0);else go({v:'home'})}
   else if(d.go)go({v:d.go,k:d.k});
   else if(d.fav){const on=toggle(+d.fav);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);toast(on?'انحفظ في مفضلتكِ':'انشال من المفضلة')}
+  else if(d.play){const x=b.closest('.slide'),s=x.querySelector('.shot');x.dataset.pl=1;x.querySelector('[data-zoom]').remove();s.classList.remove('zoom');s.innerHTML=`<video src="${new URL(P[d.play].v,location.origin+location.pathname).href}" loop playsinline controls ${NOPLAY}></video>`;s.firstChild.play().catch(()=>{})}
   else if('zoom' in d){const s=b.closest('.slide').querySelector('.shot'),z=s.classList.toggle('zoom');if(z){s.scrollLeft=-(s.scrollWidth-s.clientWidth)/2;s.scrollTop=(s.scrollHeight-s.clientHeight)/4}}
   else if('snd' in d){sound=!sound;document.querySelectorAll('.reel video').forEach(v=>v.muted=!sound);document.querySelectorAll('[data-snd] use').forEach(u=>u.setAttribute('href',sound?'#i-snd':'#i-mute'))}
   else if(d.share){const u=location.href.split('#')[0]+'#m-'+pad(+d.share);try{if(navigator.share)await navigator.share({title:'إلينا، موديل '+pad(+d.share),url:u});else{await navigator.clipboard.writeText(u);toast('انتسخ الرابط')}}catch(x){}}
