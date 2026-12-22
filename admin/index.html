@@ -47,6 +47,7 @@ input[type=text],input[type=password],input[type=search]{width:100%;height:50px;
 .go{position:fixed;inset:auto 0 0;background:#fff;border-top:1px solid var(--soft);padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));z-index:5}
 .go button{max-width:648px;margin:auto}
 .note{border-radius:14px;padding:12px 14px;margin-top:14px;background:#e3f3e8;color:#0b4a27}
+#note{scroll-margin-bottom:120px}
 .note.bad{background:#fbe4e2;color:#7d1710}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
 .grid button{position:relative;aspect-ratio:3/4;border-radius:14px;overflow:hidden;background:var(--soft)}
@@ -114,6 +115,7 @@ async function api(path,opt={}){
 }
 const post=(p,body,method='POST')=>api(p,{method,body});
 function why(e){
+  if(e.say)return e.say;
   if(e.status===401)return 'مفتاح قيت هب انتهى أو انحذف. لازم صاحب المتجر يعيد إعداد الدخول.';
   if(e.status===403||e.status===404)return 'مفتاح قيت هب ما عنده صلاحية على مستودع elina. لازم صاحب المتجر ينشئ مفتاح بالصلاحية الصحيحة.';
   if(e.status===409||e.status===422)return 'صار تعديل ثاني بنفس الوقت. جرّب مرة ثانية.';
@@ -156,7 +158,7 @@ const fields=(p,i)=>`<div class="two"><div><label for="p${i}">السعر (اخت
 function draw(){drawAdd();drawAll()}
 function drawAdd(){
   $('#allsec').hidden=Q.length<2;$('#bulk').innerHTML=chips(cur,'data-bulk');
-  $('#list').innerHTML=Q.map((q,i)=>`<article class="card" data-i="${i}"><div class="top">${med(q.url,q.v)}<div><b>موديل جديد</b><span>${q.s?esc(D.sections.find(s=>s.k===q.s).name):'اختر القسم'}</span></div><button class="del" data-rm="${i}">إزالة</button></div><p class="lab">القسم</p><div class="chips">${chips(q.s,'data-one')}</div>${fields(q,i)}</article>`).join('');
+  $('#list').innerHTML=Q.map((q,i)=>`<article class="card" data-i="${i}"><div class="top">${med(q.url,q.v)}<div><b>موديل جديد</b><span>${q.s?esc(D.sections.find(s=>s.k===q.s).name):'اختر القسم'}</span></div><button class="del" data-rm="${i}">إزالة</button></div><p class="lab">القسم</p><div class="chips">${chips(q.s,'data-one')}</div><label for="n${i}">رقم الموديل</label><input id="n${i}" data-f="n" type="text" inputmode="numeric" maxlength="9" placeholder="اتركه فاضي ونعطيه رقم تلقائي" value="${esc(q.n)}">${fields(q,i)}</article>`).join('');
   bar();
 }
 function bar(){
@@ -190,18 +192,28 @@ $('#files').addEventListener('change',async e=>{
     try{
       if(v&&f.size>MAXV*1048576){bad.push(`الفيديو ${f.name} أكبر من ${MAXV} ميقا`);continue}
       const blob=v?f:await shrink(f),ext=v?(f.type==='video/quicktime'?'mov':'mp4'):'jpg';
-      Q.push({v,url:URL.createObjectURL(blob),s:cur,price:'',sizes:'',file:{b64:await b64(blob),path:`media/${Date.now().toString(36)}${Math.random().toString(36).slice(2,8)}.${ext}`}});
+      Q.push({v,url:URL.createObjectURL(blob),s:cur,n:'',price:'',sizes:'',file:{b64:await b64(blob),path:`media/${Date.now().toString(36)}${Math.random().toString(36).slice(2,8)}.${ext}`}});
     }catch(x){bad.push(`ما قدرنا نفتح ${f.name}`)}
   }
   note(bad.join('، '),true);drawAdd();
 });
 
 $('#pub').addEventListener('click',async()=>{
-  if(busy)return;busy=true;bar();note('');
-  const items=[...Q];
+  if(busy)return;note('');
+  const items=[...Q],seen=new Set,stop=t=>Object.assign(new Error,{say:t});
+  for(const q of items){
+    const t=west(q.n);if(!t)continue;
+    if(!/^\d{1,9}$/.test(t)||!+t){note(`رقم الموديل "${t}" لازم يكون أرقام فقط.`,true);return}
+    if(seen.has(+t)||D.products.some(p=>p.n===+t)){note(`رقم ${pad(+t)} مستخدم لموديل ثاني. اكتب رقم غيره.`,true);return}
+    seen.add(+t);
+  }
+  busy=true;bar();
   try{
     const nums=await commit(items.map(q=>q.file),d=>{
-      const add=items.map(q=>{const p={n:d.next++,s:q.s,f:q.file.path};if(q.price.trim())p.price=q.price.trim();if(q.sizes.trim())p.sizes=q.sizes.trim();return p});
+      const used=new Set(d.products.map(p=>p.n));
+      for(const n of seen){if(used.has(n))throw stop(`رقم ${pad(n)} انحجز قبل شوي لموديل ثاني. اكتب رقم غيره.`);used.add(n)}
+      const auto=()=>{while(used.has(d.next))d.next++;used.add(d.next);return d.next++};
+      const add=items.map(q=>{const p={n:+west(q.n)||auto(),s:q.s,f:q.file.path};if(q.price.trim())p.price=q.price.trim();if(q.sizes.trim())p.sizes=q.sizes.trim();return p});
       d.products.unshift(...add);return add.map(p=>pad(p.n));
     },items.length===1?'إضافة موديل':`إضافة ${items.length} موديلات`);
     items.forEach(q=>URL.revokeObjectURL(q.url));Q=Q.filter(q=>!items.includes(q));busy=false;draw();
