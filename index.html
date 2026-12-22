@@ -89,7 +89,19 @@ nav em{position:absolute;top:7px;inset-inline-start:calc(50% + 6px);background:v
 .shot img,.shot video{object-fit:contain;background:none}
 .shot.zoom{overflow:auto;z-index:3;background:#170712}
 .shot.zoom img{width:230%;max-width:none;height:auto}
-.play{position:absolute;inset:auto 0 18px;margin:auto;width:max-content;display:flex;align-items:center;gap:8px;min-height:50px;padding:0 22px;border-radius:99px;background:#fff;color:var(--ink);font-weight:600}
+.play{position:absolute;inset:auto 0 30px;margin:auto;width:max-content;display:flex;align-items:center;gap:8px;min-height:50px;padding:0 22px;border-radius:99px;background:#fff;color:var(--ink);font-weight:600}
+.gal{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.gal::-webkit-scrollbar{display:none}
+.g{flex:0 0 100%;height:100%;scroll-snap-align:center;scroll-snap-stop:always}
+.shot.zoom .gal{display:block;height:auto;overflow:visible}
+.shot.zoom .g{height:auto}
+.shot.zoom .g:not(.cur),.shot.zoom .dots,.shot.zoom .play{display:none}
+.slide:has(.info) .shot{bottom:calc(192px + var(--safe))}
+.slide:has(.info) .side{bottom:calc(206px + var(--safe))}
+.dots{position:absolute;inset:auto 74px 2px;display:flex;justify-content:center;flex-wrap:wrap}
+.dots button{width:22px;height:26px;display:grid;place-items:center}
+.dots button:before{content:"";width:8px;height:8px;border-radius:50%;background:#fff;opacity:.45}
+.dots .cur:before{opacity:1;width:10px;height:10px}
 .cap{position:absolute;inset:auto 0 0;padding:14px 18px calc(18px + var(--safe));max-width:560px;margin:auto}
 .cap div{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px}
 .cap .name{font-size:25px}
@@ -227,10 +239,11 @@ function at(i){
   history.replaceState({...history.state,n:R[i]},'','#m-'+pad(R[i]));
 }
 const info=n=>{const p=P[n],t=[p.price&&esc(p.price)+' ريال',p.sizes&&'المقاسات: '+esc(p.sizes)].filter(Boolean).join('، ');return t?`<p class="info">${t}</p>`:''};
+const gal=n=>{const a=[url(n),...(P[n].m||[]).map(f=>new URL(f,location.origin+location.pathname).href)],alt=`${secOf(n).name}، موديل ${pad(n)}`;return a.length<2?`<img src="${a[0]}" alt="${alt}">`:`<div class="gal">${a.map((u,i)=>`<div class="g${i?'':' cur'}"><img src="${u}" alt="${alt}، صورة ${i+1}"></div>`).join('')}</div><div class="dots">${a.map((u,i)=>`<button data-dot="${i}" class="${i?'':'cur'}" aria-label="صورة ${i+1}"></button>`).join('')}</div>`};
 const NOPLAY=`onerror="this.outerHTML='<p class=bad>متصفحكِ ما يشغّل هذا الفيديو. راسلينا على واتساب ونرسله لكِ.</p>'"`;
 function slide(n){
   const u=url(n),v=isV(n);
-  return `${v?'':`<img class="blur" src="${u}" alt="">`}<div class="shot">${v?`<video src="${u}" loop playsinline muted ${NOPLAY}></video>`:`<img src="${u}" alt="${secOf(n).name}، موديل ${pad(n)}">${P[n].v?`<button class="play" data-play="${n}">${ico('play')}شغّلي الفيديو</button>`:''}`}</div>
+  return `${v?'':`<img class="blur" src="${u}" alt="">`}<div class="shot">${v?`<video src="${u}" loop playsinline muted ${NOPLAY}></video>`:`${gal(n)}${P[n].v?`<button class="play" data-play="${n}">${ico('play')}شغّلي الفيديو</button>`:''}`}</div>
   <div class="side">${v?`<button data-snd aria-label="تشغيل أو كتم الصوت">${ico(sound?'snd':'mute')}</button>`:`<button data-zoom aria-label="تكبير الصورة">${ico('zoom')}</button>`}<button data-share="${n}" aria-label="مشاركة">${ico('share')}</button><button data-fav="${n}" aria-label="حفظ في المفضلة" aria-pressed="${fav.includes(n)}" class="${fav.includes(n)?'on':''}">${ico('heart')}</button></div>
   <div class="cap"><div><span class="name">${secOf(n).name}</span><small>موديل ${pad(n)}</small></div>${info(n)}<a class="wa" target="_blank" rel="noopener" href="${ask(n)}">${ico('wa')}استفسري عن هذا الموديل</a></div>`;
 }
@@ -242,13 +255,16 @@ document.addEventListener('click',async e=>{
   else if(d.go==='home'){if((history.state?.v||'home')==='home')scrollTo(0,0);else go({v:'home'})}
   else if(d.go)go({v:d.go,k:d.k});
   else if(d.fav){const on=toggle(+d.fav);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);toast(on?'انحفظ في مفضلتكِ':'انشال من المفضلة')}
+  else if(d.dot){const g=b.closest('.shot').querySelectorAll('.g')[+d.dot];g.parentNode.scrollTo({left:g.offsetLeft-g.parentNode.offsetLeft,behavior:'smooth'})}
   else if(d.play){const x=b.closest('.slide'),s=x.querySelector('.shot');x.dataset.pl=1;x.querySelector('[data-zoom]').remove();s.classList.remove('zoom');s.innerHTML=`<video src="${new URL(P[d.play].v,location.origin+location.pathname).href}" loop playsinline controls ${NOPLAY}></video>`;s.firstChild.play().catch(()=>{})}
-  else if('zoom' in d){const s=b.closest('.slide').querySelector('.shot'),z=s.classList.toggle('zoom');if(z){s.scrollLeft=-(s.scrollWidth-s.clientWidth)/2;s.scrollTop=(s.scrollHeight-s.clientHeight)/4}}
+  else if('zoom' in d){const s=b.closest('.slide').querySelector('.shot'),z=s.classList.toggle('zoom'),cg=s.querySelector('.g.cur');if(!z&&cg)cg.parentNode.scrollLeft=cg.offsetLeft;if(z){s.scrollLeft=-(s.scrollWidth-s.clientWidth)/2;s.scrollTop=(s.scrollHeight-s.clientHeight)/4}}
   else if('snd' in d){sound=!sound;document.querySelectorAll('.reel video').forEach(v=>v.muted=!sound);document.querySelectorAll('[data-snd] use').forEach(u=>u.setAttribute('href',sound?'#i-snd':'#i-mute'))}
   else if(d.share){const u=location.href.split('#')[0]+'#m-'+pad(+d.share);try{if(navigator.share)await navigator.share({title:'إلينا، موديل '+pad(+d.share),url:u});else{await navigator.clipboard.writeText(u);toast('انتسخ الرابط')}}catch(x){}}
 });
 $('#find').addEventListener('submit',e=>{e.preventDefault();const n=+$('#q').value.replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).trim(),ok=ALL.includes(n);$('#msg').textContent=ok?'':'ما لقينا موديل بهذا الرقم.';if(ok){$('#q').blur();go({v:'reel',k:Object.keys(S).find(k=>S[k].list.includes(n)),n})}});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&(history.state?.v||'home')!=='home')history.back()});
+/* النقاط تتبع الصورة الظاهرة */
+document.addEventListener('scroll',e=>{const g=e.target;if(!g.classList||!g.classList.contains('gal')||g.parentNode.classList.contains('zoom'))return;const i=Math.round(Math.abs(g.scrollLeft)/g.clientWidth);[g.children,g.nextElementSibling.children].forEach(c=>[...c].forEach((x,j)=>x.classList.toggle('cur',j===i)))},true);
 addEventListener('popstate',e=>show(e.state));
 addEventListener('resize',()=>{const s=$('.reel-s');if(s&&history.state?.n)s.scrollTop=R.indexOf(history.state.n)*s.clientHeight});
 

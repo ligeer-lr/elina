@@ -42,6 +42,17 @@ input[type=text],input[type=password],input[type=search]{width:100%;height:50px;
 .has video{width:64px;height:80px;object-fit:cover;border-radius:10px;background:var(--soft)}
 dialog .has .del{width:auto;margin:0}
 .has span{flex:1;font-weight:500}
+.pics{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.pic{position:relative;width:78px;height:98px}
+.pic>button:first-child{width:100%;height:100%;border-radius:12px;overflow:hidden;background:var(--soft)}
+.pic img{width:100%;height:100%;object-fit:cover;display:block}
+.pic:first-child>button:first-child{box-shadow:0 0 0 3px var(--rose)}
+.pic b{position:absolute;inset:auto 0 0;background:var(--rose);color:#fff;font-size:12px;font-weight:500;line-height:1;padding:5px 0;text-align:center;border-radius:0 0 12px 12px;pointer-events:none}
+.pic .rmp{position:absolute;top:-10px;inset-inline-end:-10px;width:36px;height:36px;display:grid;place-items:center}
+.pic .rmp i{width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;font:600 15px/23px sans-serif;text-align:center}
+.more{position:relative;width:78px;height:98px;margin:0;display:grid;place-items:center;border:2px dashed var(--line);border-radius:12px;background:#fff;font-size:14px;text-align:center;line-height:1.4;cursor:pointer}
+.more input{position:absolute;opacity:0;width:1px;height:1px}
+.more:focus-within{outline:3px solid var(--rose)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:#fff;font-size:15px}
 .chips [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
@@ -92,8 +103,8 @@ dialog .del{width:100%}
 <div id="app" hidden>
   <div class="tabs" role="tablist"><button role="tab" data-tab="add" aria-selected="true">إضافة موديل</button><button role="tab" data-tab="all" aria-selected="false">الموديلات</button></div>
   <section id="add">
-    <label class="pick"><input id="files" type="file" accept="image/*,video/mp4,video/quicktime" multiple><span>+ اختر الصور<small>كل صورة تصير موديل لحالها. تقدر تختار أكثر من صورة.</small></span></label>
-    <div id="allsec" hidden><p class="lab">القسم لكل الصور</p><div class="chips" id="bulk"></div></div>
+    <label class="pick"><input id="files" type="file" accept="image/*,video/mp4,video/quicktime" multiple><span>+ اختر الصور<small>الصور اللي تختارها مع بعض تصير موديل واحد.</small></span></label>
+    <div id="allsec" hidden><p class="lab">القسم لكل الموديلات</p><div class="chips" id="bulk"></div></div>
     <div id="list"></div>
   </section>
   <section id="all" hidden>
@@ -111,7 +122,7 @@ dialog .del{width:100%}
 const REPO='ligeer-lr/elina',API='https://api.github.com/repos/'+REPO,KEY='elina-admin-key',MAXV=20;
 const $=s=>document.querySelector(s),pad=n=>String(n).padStart(3,'0');
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-let key='',D=null,Q=[],cur='',fil='',busy=false;
+let key='',D=null,Q=[],cur='',fil='',busy=false,up='';
 try{key=localStorage.getItem(KEY)||''}catch(e){}
 
 class ApiError extends Error{constructor(s){super('api '+s);this.status=s}}
@@ -132,7 +143,8 @@ function note(t,bad){const n=$('#note');n.innerHTML=t?`<p class="note${bad?' bad
 
 /* حفظ التعديل والصور كلها في خطوة وحدة، مع إعادة المحاولة لو أحد عدّل بنفس الوقت */
 async function commit(files,change,msg){
-  for(const f of files)if(!f.sha)f.sha=(await post('/git/blobs',{content:f.b64,encoding:'base64'})).sha;
+  let done=0;for(const f of files){up=files.length>1?`جاري الرفع، ${++done} من ${files.length}`:'';bar();if(!f.sha)f.sha=(await post('/git/blobs',{content:f.b64,encoding:'base64'})).sha}
+  up='';bar();
   for(let i=0;;i++){
     const head=(await api('/git/ref/heads/main')).object.sha;
     const base=(await api('/git/commits/'+head)).tree.sha;
@@ -163,6 +175,12 @@ const med=(u,v)=>v?`<video src="${esc(u)}#t=0.1" muted playsinline preload="meta
 const chips=(sel,attr)=>D.sections.filter(s=>s.k!=='video').map(s=>`<button type="button" ${attr}="${esc(s.k)}" aria-pressed="${s.k===sel}">${esc(s.name)}</button>`).join('');
 const fields=(p,i)=>`<div class="two"><div><label for="p${i}">السعر (اختياري)</label><input id="p${i}" data-f="price" type="text" inputmode="decimal" maxlength="12" value="${esc(p.price)}"></div><div><label for="z${i}">المقاسات (اختياري)</label><input id="z${i}" data-f="sizes" type="text" maxlength="60" placeholder="S, M, L" value="${esc(p.sizes)}"></div></div>`;
 
+/* صور الموديل: أول وحدة هي الرئيسية */
+const strip=a=>`<div class="pics">${a.map((x,i)=>`<div class="pic"><button type="button" data-main="${i}" aria-label="${i?'اجعلها الصورة الرئيسية':'الصورة الرئيسية'}"><img src="${esc(x.url)}" alt=""></button>${i?'':'<b>الرئيسية</b>'}${a.length>1?`<button type="button" class="rmp" data-delp="${i}" aria-label="إزالة الصورة"><i>×</i></button>`:''}</div>`).join('')}<label class="more">+<br>صور<input type="file" accept="image/*" multiple data-more></label></div>${a.length>1?'<p class="hint">اضغط على أي صورة عشان تصير الرئيسية.</p>':''}`;
+const ppath=x=>x.file?x.file.path:x.path;
+async function pfile(f){const b=await shrink(f);return {url:URL.createObjectURL(b),file:{b64:await b64(b),path:fname('jpg')}}}
+function picTap(b,a){const d=b.dataset;if(d.main>0)a.unshift(...a.splice(+d.main,1));else if(d.delp&&a.length>1)a.splice(+d.delp,1);else return false;return true}
+async function addPics(fs,a){const bad=[];for(const f of fs)try{a.push(await pfile(f))}catch(x){bad.push(`ما قدرنا نفتح ${f.name}`)}return bad.join('، ')}
 const vbox=u=>u?`<div class="has"><video src="${esc(u)}#t=0.1" muted playsinline preload="metadata"></video><span>الفيديو مضاف</span><button type="button" class="del" data-novid>إزالة الفيديو</button></div>`:`<label class="sec2 vid">+ إضافة فيديو (اختياري)<input type="file" accept="video/mp4,video/quicktime" data-vid></label>`;
 async function vfile(f){
   if(!f.type.startsWith('video/'))throw 'اختر ملف فيديو.';
@@ -174,14 +192,14 @@ const fname=x=>`media/${Date.now().toString(36)}${Math.random().toString(36).sli
 function draw(){drawAdd();drawAll()}
 function drawAdd(){
   $('#allsec').hidden=Q.length<2;$('#bulk').innerHTML=chips(cur,'data-bulk');
-  $('#list').innerHTML=Q.map((q,i)=>`<article class="card" data-i="${i}"><div class="top">${med(q.url,q.v)}<div><b>موديل جديد</b><span>${q.s?esc(D.sections.find(s=>s.k===q.s).name):'اختر القسم'}</span></div><button class="del" data-rm="${i}">إزالة</button></div><p class="lab">القسم</p><div class="chips">${chips(q.s,'data-one')}</div><label for="n${i}">رقم الموديل</label><input id="n${i}" data-f="n" type="text" inputmode="numeric" maxlength="9" placeholder="اتركه فاضي ونعطيه رقم تلقائي" value="${esc(q.n)}">${fields(q,i)}${q.v?'':vbox(q.vid&&q.vid.url)}</article>`).join('');
+  $('#list').innerHTML=Q.map((q,i)=>`<article class="card" data-i="${i}"><div class="top">${med(q.pics[0].url,q.v)}<div><b>موديل جديد</b><span>${q.s?esc(D.sections.find(s=>s.k===q.s).name):'اختر القسم'}</span></div><button class="del" data-rm="${i}">إزالة</button></div>${q.v?'':strip(q.pics)}${q.pics.length>1?`<button type="button" class="del" data-split style="color:var(--rose)">افصلها، كل صورة موديل لحالها</button>`:''}<p class="lab">القسم</p><div class="chips">${chips(q.s,'data-one')}</div><label for="n${i}">رقم الموديل</label><input id="n${i}" data-f="n" type="text" inputmode="numeric" maxlength="9" placeholder="اتركه فاضي ونعطيه رقم تلقائي" value="${esc(q.n)}">${fields(q,i)}${q.v?'':vbox(q.vid&&q.vid.url)}</article>`).join('');
   bar();
 }
 function bar(){
   const left=Q.filter(q=>!q.s).length,b=$('#pub');
   $('#go').hidden=!Q.length||$('#add').hidden||$('#app').hidden;
   b.disabled=busy||!!left;
-  b.textContent=busy?'جاري النشر…':left?(Q.length===1?'اختر القسم أول':`باقي ${left} بدون قسم`):Q.length===1?'نشر الموديل':`نشر ${Q.length} موديلات`;
+  b.textContent=busy?up||'جاري النشر…':left?(Q.length===1?'اختر القسم أول':`باقي ${left} بدون قسم`):Q.length===1?'نشر الموديل':`نشر ${Q.length} موديلات`;
 }
 function drawAll(){
   const q=+$('#q').value.replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c));
@@ -202,15 +220,12 @@ async function shrink(file){
 }
 $('#files').addEventListener('change',async e=>{
   const fs=[...e.target.files];e.target.value='';if(!fs.length)return;
-  note('جاري تجهيز الصور…');const bad=[];
-  for(const f of fs){
-    const v=f.type.startsWith('video/');
-    try{
-      if(v&&f.size>MAXV*1048576){bad.push(`الفيديو ${f.name} أكبر من ${MAXV} ميقا`);continue}
-      const blob=v?f:await shrink(f),ext=v?(f.type==='video/quicktime'?'mov':'mp4'):'jpg';
-      Q.push({v,url:URL.createObjectURL(blob),s:cur,n:'',price:'',sizes:'',file:{b64:await b64(blob),path:fname(ext)}});
-    }catch(x){bad.push(`ما قدرنا نفتح ${f.name}`)}
-  }
+  note('جاري تجهيز الصور…');const bad=[],pics=[],vids=[];
+  const one=(v,pics,vid)=>Q.push({v,pics,vid,s:cur,n:'',price:'',sizes:''});
+  for(const f of fs)try{if(f.type.startsWith('video/'))vids.push(await vfile(f));else pics.push(await pfile(f))}
+    catch(x){bad.push(typeof x==='string'?x:`ما قدرنا نفتح ${f.name}`)}
+  if(pics.length){one(false,pics,vids[0]||null);if(vids.length>1)bad.push('أخذنا أول فيديو بس، لكل موديل فيديو واحد.')}
+  else vids.forEach(x=>one(true,[{url:x.url,file:x}],null));
   note(bad.join('، '),true);drawAdd();
 });
 
@@ -225,28 +240,31 @@ $('#pub').addEventListener('click',async()=>{
   }
   busy=true;bar();
   try{
-    const nums=await commit(items.flatMap(q=>q.vid?[q.file,q.vid]:[q.file]),d=>{
+    const nums=await commit(items.flatMap(q=>[...q.pics.map(x=>x.file),...(q.vid?[q.vid]:[])]),d=>{
       const used=new Set(d.products.map(p=>p.n));
       for(const n of seen){if(used.has(n))throw stop(`رقم ${pad(n)} انحجز قبل شوي لموديل ثاني. اكتب رقم غيره.`);used.add(n)}
       const auto=()=>{while(used.has(d.next))d.next++;used.add(d.next);return d.next++};
-      const add=items.map(q=>{const p={n:+west(q.n)||auto(),s:q.s,f:q.file.path};if(q.vid)p.v=q.vid.path;if(q.price.trim())p.price=q.price.trim();if(q.sizes.trim())p.sizes=q.sizes.trim();return p});
+      const add=items.map(q=>{const p={n:+west(q.n)||auto(),s:q.s,f:q.pics[0].file.path};if(q.pics[1])p.m=q.pics.slice(1).map(ppath);if(q.vid)p.v=q.vid.path;if(q.price.trim())p.price=q.price.trim();if(q.sizes.trim())p.sizes=q.sizes.trim();return p});
       d.products.unshift(...add);return add.map(p=>pad(p.n));
     },items.length===1?'إضافة موديل':`إضافة ${items.length} موديلات`);
-    items.forEach(q=>URL.revokeObjectURL(q.url));Q=Q.filter(q=>!items.includes(q));busy=false;draw();
+    items.forEach(q=>q.pics.forEach(x=>URL.revokeObjectURL(x.url)));Q=Q.filter(q=>!items.includes(q));busy=false;draw();
     note(`انحفظ. رقم الموديل: ${nums.join('، ')}. يظهر للعميلات خلال دقيقة أو دقيقتين.`);
   }catch(e){busy=false;bar();note(why(e)+' الصور باقية هنا، ما راح شي.',true)}
 });
 
 function edit(n){
   const p={...D.products.find(x=>x.n===n)},d=$('#ed');
-  d.innerHTML=`<div class="top">${med(src(p.f),isV(p.f))}<div><b>موديل ${pad(n)}</b></div></div><p class="lab">القسم</p><div class="chips">${chips(p.s,'data-one')}</div>${fields(p,'e')}${isV(p.f)?'':'<div id="ev"></div>'}<div id="em" role="status"></div><button class="pri" id="es">حفظ التعديل</button><button class="sec2" id="ec">إلغاء</button><button class="del" id="ex">حذف الموديل</button>`;
+  d.innerHTML=`<div class="top">${med(src(p.f),isV(p.f))}<div><b>موديل ${pad(n)}</b></div></div>${isV(p.f)?'':'<div id="ep"></div>'}<p class="lab">القسم</p><div class="chips">${chips(p.s,'data-one')}</div>${fields(p,'e')}${isV(p.f)?'':'<div id="ev"></div>'}<div id="em" role="status"></div><button class="pri" id="es">حفظ التعديل</button><button class="sec2" id="ec">إلغاء</button><button class="del" id="ex">حذف الموديل</button>`;
+  const ep=$('#ep'),pics=[p.f,...(p.m||[])].map(f=>({url:src(f),path:f})),showp=()=>{ep.innerHTML=strip(pics)};
+  if(ep){showp();ep.onclick=e=>{const b=e.target.closest('button');if(b&&picTap(b,pics))showp()};
+    ep.onchange=async e=>{const f=[...e.target.files];if(!f.length)return;$('#em').innerHTML='<p class="note">جاري تجهيز الصور…</p>';const bad=await addPics(f,pics);$('#em').innerHTML=bad?`<p class="note bad">${esc(bad)}</p>`:'';showp()}}
   let vid=null;const ev=$('#ev'),showv=()=>{if(ev)ev.innerHTML=vbox(vid?vid.url:p.v&&src(p.v))};showv();
   if(ev){ev.onclick=e=>{if(e.target.closest('[data-novid]')){vid=null;delete p.v;showv()}};
     ev.onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{vid=await vfile(f);$('#em').innerHTML=''}catch(x){$('#em').innerHTML=`<p class="note bad">${esc(typeof x==='string'?x:'ما قدرنا نفتح الفيديو.')}</p>`}showv()}}
   const run=async(change,msg,done,files=[])=>{const all=d.querySelectorAll('button,input');all.forEach(b=>b.disabled=true);$('#em').innerHTML='<p class="note">جاري الحفظ…</p>';try{await commit(files,change,msg);d.close();draw();note(done+' يظهر للعميلات خلال دقيقة أو دقيقتين.')}catch(e){all.forEach(b=>b.disabled=false);$('#em').innerHTML=`<p class="note bad">${esc(why(e))}</p>`}};
   d.querySelectorAll('[data-one]').forEach(b=>b.onclick=()=>{p.s=b.dataset.one;d.querySelectorAll('[data-one]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
   $('#ec').onclick=()=>d.close();
-  $('#es').onclick=()=>{const g=f=>d.querySelector(`[data-f=${f}]`).value.trim(),pr=g('price'),sz=g('sizes');run(x=>{const t=x.products.find(y=>y.n===n);if(!t)return;t.s=p.s;pr?t.price=pr:delete t.price;sz?t.sizes=sz:delete t.sizes;const vp=vid?vid.path:p.v;vp?t.v=vp:delete t.v},'تعديل موديل '+pad(n),`انحفظ تعديل موديل ${pad(n)}.`,vid?[vid]:[])};
+  $('#es').onclick=()=>{const g=f=>d.querySelector(`[data-f=${f}]`).value.trim(),pr=g('price'),sz=g('sizes');run(x=>{const t=x.products.find(y=>y.n===n);if(!t)return;t.s=p.s;pr?t.price=pr:delete t.price;sz?t.sizes=sz:delete t.sizes;const vp=vid?vid.path:p.v;vp?t.v=vp:delete t.v;if(ep){const a=pics.map(ppath);t.f=a[0];a[1]?t.m=a.slice(1):delete t.m}},'تعديل موديل '+pad(n),`انحفظ تعديل موديل ${pad(n)}.`,[...pics.filter(x=>x.file).map(x=>x.file),...(vid?[vid]:[])])};
   let sure=false;$('#ex').onclick=e=>{if(!sure){sure=true;e.target.textContent='متأكد؟ اضغط مرة ثانية للحذف';return}run(x=>{x.products=x.products.filter(y=>y.n!==n)},'حذف موديل '+pad(n),`انحذف موديل ${pad(n)}.`)};
   d.showModal();
 }
@@ -256,14 +274,17 @@ document.addEventListener('click',e=>{
   if(d.tab){document.querySelectorAll('[data-tab]').forEach(t=>t.setAttribute('aria-selected',t===b));$('#add').hidden=d.tab!=='add';$('#all').hidden=d.tab!=='all';note('');draw()}
   else if(d.bulk){cur=d.bulk;Q.forEach(q=>q.s=cur);drawAdd()}
   else if(d.one){Q[+b.closest('.card').dataset.i].s=d.one;drawAdd()}
+  else if('split' in d){const i=+b.closest('.card').dataset.i,q=Q[i];Q.splice(i,1,...q.pics.map((x,j)=>({...q,pics:[x],n:j?'':q.n,vid:j?null:q.vid})));drawAdd()}
+  else if('main' in d||d.delp){if(picTap(b,Q[+b.closest('.card').dataset.i].pics))drawAdd()}
   else if('novid' in d){Q[+b.closest('.card').dataset.i].vid=null;drawAdd()}
-  else if(d.rm){URL.revokeObjectURL(Q[+d.rm].url);Q.splice(+d.rm,1);drawAdd()}
+  else if(d.rm){Q[+d.rm].pics.forEach(x=>URL.revokeObjectURL(x.url));Q.splice(+d.rm,1);drawAdd()}
   else if('fil' in d){fil=d.fil;$('#q').value='';drawAll()}
   else if(d.ed)edit(+d.ed);
 });
 $('#list').addEventListener('input',e=>{const f=e.target.dataset.f;if(f)Q[+e.target.closest('.card').dataset.i][f]=e.target.value});
 $('#list').addEventListener('change',async e=>{
-  const t=e.target;if(!('vid' in t.dataset)||!t.files[0])return;
+  const t=e.target;if(!t.files||!t.files[0])return;
+  if('more' in t.dataset){const q=Q[+t.closest('.card').dataset.i];note('جاري تجهيز الصور…');note(await addPics([...t.files],q.pics),true);drawAdd();return}
   const q=Q[+t.closest('.card').dataset.i];note('جاري تجهيز الفيديو…');
   try{q.vid=await vfile(t.files[0]);note('')}catch(x){note(typeof x==='string'?x:'ما قدرنا نفتح الفيديو.',true)}
   drawAdd();
