@@ -152,7 +152,8 @@ function forget(){key='';try{localStorage.removeItem(KEY)}catch(e){}}
 const isV=f=>/\.(mp4|mov|webm)$/i.test(f);
 const src=f=>/^https:/.test(f)?f:`https://raw.githubusercontent.com/${REPO}/main/${f}`;
 const med=(u,v)=>v?`<video src="${esc(u)}#t=0.1" muted playsinline preload="metadata"></video>`:`<img src="${esc(u)}" alt="" loading="lazy">`;
-const chips=(sel,attr)=>D.sections.map(s=>`<button type="button" ${attr}="${esc(s.k)}" aria-pressed="${s.k===sel}">${esc(s.name)}</button>`).join('');
+/* قسم الفيديو ما يظهر للموظف، والفيديو ينحط في قسم القطعة نفسها */
+const chips=(sel,attr)=>D.sections.filter(s=>s.k!=='video').map(s=>`<button type="button" ${attr}="${esc(s.k)}" aria-pressed="${s.k===sel}">${esc(s.name)}</button>`).join('');
 const fields=(p,i)=>`<div class="two"><div><label for="p${i}">السعر (اختياري)</label><input id="p${i}" data-f="price" type="text" inputmode="decimal" maxlength="12" value="${esc(p.price)}"></div><div><label for="z${i}">المقاسات (اختياري)</label><input id="z${i}" data-f="sizes" type="text" maxlength="60" placeholder="S, M, L" value="${esc(p.sizes)}"></div></div>`;
 
 function draw(){drawAdd();drawAll()}
