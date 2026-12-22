@@ -64,7 +64,7 @@ dialog .del{width:100%}
 <form id="login" hidden>
   <label for="key">مفتاح الدخول</label>
   <input id="key" type="password" autocomplete="off" required>
-  <p class="hint">الصقه مرة وحدة، وينحفظ في هذا الجوال فقط. لا تفتح الصفحة من جهاز مشترك.</p>
+  <p class="hint">يبدأ بـ <bdi>github_pat_</bdi>، وهو غير كلمة المرور. الصقه مرة وحدة، وينحفظ في هذا الجوال فقط. لا تفتح الصفحة من جهاز مشترك.</p>
   <button class="pri" style="margin-top:16px">دخول</button>
 </form>
 <div id="app" hidden>
@@ -217,7 +217,9 @@ document.addEventListener('click',e=>{
 });
 $('#list').addEventListener('input',e=>{const f=e.target.dataset.f;if(f)Q[+e.target.closest('.card').dataset.i][f]=e.target.value});
 $('#q').addEventListener('input',drawAll);
-$('#login').addEventListener('submit',e=>{e.preventDefault();key=$('#key').value.trim();$('#key').value='';start()});
+$('#login').addEventListener('submit',e=>{e.preventDefault();const k=$('#key').value.replace(/[^\x21-\x7e]/g,'');
+  if(!/^github_pat_\w{60,}$/.test(k)){note(k.startsWith('github_pat_')?'المفتاح ناقص. انسخه كامل من زر النسخ في قيت هب.':'هذا مو المفتاح المطلوب. المفتاح يبدأ بـ github_pat_ وتنسخه من قيت هب، وهو غير كلمة المرور.',true);return}
+  key=k;$('#key').value='';start()});
 $('#out').addEventListener('click',()=>{if(busy)return;forget();D=null;note('');start()});
 addEventListener('beforeunload',e=>{if(Q.length)e.preventDefault()});
 start();
