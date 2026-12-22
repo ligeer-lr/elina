@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com; img-src blob: https://shop.faraj.top https://raw.githubusercontent.com; media-src blob: https://shop.faraj.top https://raw.githubusercontent.com; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://api.github.com; img-src blob: https://shop.faraj.top https://raw.githubusercontent.com; media-src blob: https://shop.faraj.top https://raw.githubusercontent.com; form-action 'none'; base-uri 'none'">
 <title>إدارة موديلات إلينا</title>
 <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -62,10 +62,22 @@ dialog .del{width:100%}
 <header><div><h1>إدارة موديلات إلينا</h1><button id="out" hidden>خروج</button></div></header>
 <main>
 <form id="login" hidden>
-  <label for="key">مفتاح الدخول</label>
-  <input id="key" type="password" autocomplete="off" required>
-  <p class="hint">يبدأ بـ <bdi>github_pat_</bdi>، وهو غير كلمة المرور. الصقه مرة وحدة، وينحفظ في هذا الجوال فقط. لا تفتح الصفحة من جهاز مشترك.</p>
+  <label for="u">الاسم</label><input id="u" type="text" autocomplete="username" autocapitalize="none" required>
+  <label for="w">الرمز</label><input id="w" type="password" autocomplete="current-password" required>
+  <p class="hint">تكتبهم مرة وحدة، والجوال يتذكرك. لا تفتح الصفحة من جهاز مشترك.</p>
   <button class="pri" style="margin-top:16px">دخول</button>
+  <button type="button" class="del" id="toset" style="color:var(--mute);width:100%;margin-top:10px">إعداد الدخول، لصاحب المتجر</button>
+</form>
+<form id="setup" hidden>
+  <h2 style="font-size:20px;margin-top:18px">إعداد الدخول</h2>
+  <p class="hint">تسويه مرة وحدة، وبعدها الموظف يدخل بالاسم والرمز.</p>
+  <label for="key">1. مفتاح قيت هب</label>
+  <div style="display:flex;gap:8px"><input id="key" type="password" autocomplete="off" required placeholder="github_pat_"><button type="button" class="sec2" id="paste" style="width:90px;flex:none">لصق</button></div>
+  <label for="nu">2. اسم الموظف</label><input id="nu" type="text" autocomplete="off" autocapitalize="none" required maxlength="40">
+  <label for="nw">3. الرمز</label><input id="nw" type="text" autocomplete="off" autocapitalize="none" required maxlength="80">
+  <p class="hint">اقترحنا لك رمز قوي. تقدر تغيّره، بس لا يقل عن 10 خانات وفيه حروف وأرقام.</p>
+  <button class="pri" style="margin-top:16px">حفظ</button>
+  <button type="button" class="sec2" id="tolog" style="margin-top:10px">رجوع</button>
 </form>
 <div id="app" hidden>
   <div class="tabs" role="tablist"><button role="tab" data-tab="add" aria-selected="true">إضافة موديل</button><button role="tab" data-tab="all" aria-selected="false">الموديلات</button></div>
@@ -100,8 +112,8 @@ async function api(path,opt={}){
 }
 const post=(p,body,method='POST')=>api(p,{method,body});
 function why(e){
-  if(e.status===401)return 'المفتاح غلط أو انتهت مدته. اطلب مفتاح جديد من صاحب المتجر.';
-  if(e.status===403||e.status===404)return 'المفتاح ما عنده صلاحية على هذا الموقع. اطلب من صاحب المتجر يتأكد من صلاحيته.';
+  if(e.status===401)return 'مفتاح قيت هب انتهى أو انحذف. لازم صاحب المتجر يعيد إعداد الدخول.';
+  if(e.status===403||e.status===404)return 'مفتاح قيت هب ما عنده صلاحية على مستودع elina. لازم صاحب المتجر ينشئ مفتاح بالصلاحية الصحيحة.';
   if(e.status===409||e.status===422)return 'صار تعديل ثاني بنفس الوقت. جرّب مرة ثانية.';
   return 'ما وصلنا للموقع. تأكد من النت وجرّب مرة ثانية.';
 }
@@ -125,7 +137,7 @@ async function commit(files,change,msg){
 }
 
 async function start(){
-  $('#login').hidden=!!key;$('#app').hidden=true;$('#out').hidden=!key;$('#go').hidden=true;
+  $('#login').hidden=!!key;$('#setup').hidden=true;$('#app').hidden=true;$('#out').hidden=!key;$('#go').hidden=true;
   if(!key)return;
   note('جاري الدخول…');
   try{D=await api('/contents/products.json',{raw:true});try{localStorage.setItem(KEY,key)}catch(e){}note('');$('#app').hidden=false;draw()}
@@ -217,9 +229,42 @@ document.addEventListener('click',e=>{
 });
 $('#list').addEventListener('input',e=>{const f=e.target.dataset.f;if(f)Q[+e.target.closest('.card').dataset.i][f]=e.target.value});
 $('#q').addEventListener('input',drawAll);
-$('#login').addEventListener('submit',e=>{e.preventDefault();const k=$('#key').value.replace(/[^\x21-\x7e]/g,'');
+/* المفتاح محفوظ في login.json مشفّر، وما ينفتح إلا بالاسم والرمز */
+const ITER=1000000,enc=new TextEncoder;
+const to64=b=>btoa(String.fromCharCode(...new Uint8Array(b))),un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const west=s=>s.replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).trim();
+async function lock(u,w,salt,it){
+  const m=await crypto.subtle.importKey('raw',enc.encode(JSON.stringify([west(u).toLowerCase(),west(w)])),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:it},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+function view(s){$('#login').hidden=s;$('#setup').hidden=!s;note('');if(s&&!$('#nw').value)$('#nw').value=[...crypto.getRandomValues(new Uint8Array(12))].map((x,i)=>(i&&i%4===0?'-':'')+'abcdefghjkmnpqrstuvwxyz23456789z'[x&31]).join('')}
+$('#toset').onclick=()=>view(true);$('#tolog').onclick=()=>view(false);
+$('#paste').onclick=async()=>{try{$('#key').value=(await navigator.clipboard.readText()).trim();note($('#key').value?'':'ما فيه شي منسوخ.',true)}catch(e){note('الجوال ما سمح باللصق من الزر. اضغط مطولاً على الخانة واختر لصق.',true)}};
+$('#login').addEventListener('submit',async e=>{
+  e.preventDefault();if(busy)return;busy=true;note('جاري الدخول…');
+  try{
+    const r=await fetch('login.json?t='+Date.now(),{cache:'no-store'});
+    if(r.status===404){note('الدخول ما انعد للحين. لو توك سويت الإعداد، انتظر دقيقتين وجرّب.',true);return}
+    if(!r.ok)throw 0;
+    const l=await r.json(),k=await lock($('#u').value,$('#w').value,un64(l.salt),l.it);
+    let t;try{t=await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(l.iv)},k,un64(l.data))}catch(x){note('الاسم أو الرمز غلط.',true);return}
+    key=new TextDecoder().decode(t);$('#w').value='';await start();
+  }catch(x){note(why(x),true)}finally{busy=false}
+});
+$('#setup').addEventListener('submit',async e=>{
+  e.preventDefault();if(busy)return;
+  const k=$('#key').value.replace(/[^\x21-\x7e]/g,''),u=west($('#nu').value),w=west($('#nw').value);
   if(!/^github_pat_\w{60,}$/.test(k)){note(k.startsWith('github_pat_')?'المفتاح ناقص. انسخه كامل من زر النسخ في قيت هب.':'هذا مو المفتاح المطلوب. المفتاح يبدأ بـ github_pat_ وتنسخه من قيت هب، وهو غير كلمة المرور.',true);return}
-  key=k;$('#key').value='';start()});
+  if(w.length<10||!/\d/.test(w)||!/[^\d\s-]/.test(w)){note('الرمز ضعيف. خله 10 خانات أو أكثر، وفيه حروف وأرقام.',true);return}
+  busy=true;note('جاري الحفظ…');key=k;
+  try{
+    const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+    const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},await lock(u,w,salt,ITER),enc.encode(k));
+    await commit([{path:'admin/login.json',b64:btoa(JSON.stringify({it:ITER,salt:to64(salt),iv:to64(iv),data:to64(data)}))}],()=>0,'تحديث دخول الموظف');
+    $('#key').value='';$('#setup').hidden=true;await start();
+    note(`تم الإعداد، وأنت داخل الحين. أعطِ الموظف الاسم: ${u} والرمز: ${w}. يشتغل عنده بعد دقيقتين.`);
+  }catch(x){key='';note(why(x),true)}finally{busy=false}
+});
 $('#out').addEventListener('click',()=>{if(busy)return;forget();D=null;note('');start()});
 addEventListener('beforeunload',e=>{if(Q.length)e.preventDefault()});
 start();
