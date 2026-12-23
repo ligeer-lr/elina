@@ -89,19 +89,18 @@ dialog .del{width:100%}
 <header><div><h1>إدارة موديلات إلينا</h1><nav><a href="../" target="_blank" rel="noopener">فتح المتجر</a><button id="out" hidden>خروج</button></nav></div></header>
 <main>
 <form id="login" hidden>
-  <label for="u">الاسم</label><input id="u" type="text" autocomplete="username" autocapitalize="none" required>
   <label for="w">الرمز</label><input id="w" type="password" autocomplete="current-password" required>
-  <p class="hint">تكتبهم مرة وحدة، والجوال يتذكرك. لا تفتح الصفحة من جهاز مشترك.</p>
+  <div id="un" hidden><label for="u">الاسم، آخر مرة نطلبه</label><input id="u" type="text" autocomplete="off" autocapitalize="none"></div>
+  <p class="hint">تكتبه مرة وحدة، والجوال يتذكرك. لا تفتح الصفحة من جهاز مشترك.</p>
   <button class="pri" style="margin-top:16px">دخول</button>
   <button type="button" class="del" id="toset" style="color:var(--mute);width:100%;margin-top:10px">إعداد الدخول، لصاحب المتجر</button>
 </form>
 <form id="setup" hidden>
   <h2 style="font-size:20px;margin-top:18px">إعداد الدخول</h2>
-  <p class="hint">تسويه مرة وحدة، وبعدها الموظف يدخل بالاسم والرمز.</p>
+  <p class="hint">تسويه مرة وحدة، وبعدها الموظف يدخل بالرمز.</p>
   <label for="key">1. مفتاح قيت هب</label>
   <div style="display:flex;gap:8px"><input id="key" type="password" autocomplete="off" required placeholder="github_pat_"><button type="button" class="sec2" id="paste" style="width:90px;flex:none">لصق</button></div>
-  <label for="nu">2. اسم الموظف</label><input id="nu" type="text" autocomplete="off" autocapitalize="none" required maxlength="40">
-  <label for="nw">3. الرمز</label><input id="nw" type="text" autocomplete="off" autocapitalize="none" required maxlength="80">
+  <label for="nw">2. الرمز</label><input id="nw" type="text" autocomplete="off" autocapitalize="none" required maxlength="80">
   <p class="hint">اقترحنا لك رمز قوي. تقدر تغيّره، بس لا يقل عن 10 خانات وفيه حروف وأرقام.</p>
   <button class="pri" style="margin-top:16px">حفظ</button>
   <button type="button" class="sec2" id="tolog" style="margin-top:10px">رجوع</button>
@@ -331,13 +330,18 @@ $('#list').addEventListener('change',async e=>{
   drawAdd();
 });
 $('#q').addEventListener('input',drawAll);
-/* المفتاح محفوظ في login.json مشفّر، وما ينفتح إلا بالاسم والرمز */
+/* المفتاح محفوظ في login.json مشفّر، وما ينفتح إلا بالرمز. الملف القديم (بدون c) كان بالاسم والرمز، ويتحول أول ما يدخل أحد */
 const ITER=1000000,enc=new TextEncoder;
 const to64=b=>btoa(String.fromCharCode(...new Uint8Array(b))),un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const west=s=>s.replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).trim();
 async function lock(u,w,salt,it){
   const m=await crypto.subtle.importKey('raw',enc.encode(JSON.stringify([west(u).toLowerCase(),west(w)])),'PBKDF2',false,['deriveKey']);
   return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:it},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function saveLogin(w){
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},await lock('',w,salt,ITER),enc.encode(key));
+  await commit([{path:'admin/login.json',b64:btoa(JSON.stringify({c:1,it:ITER,salt:to64(salt),iv:to64(iv),data:to64(data)}))}],()=>0,'تحديث دخول الموظف');
 }
 function view(s){$('#login').hidden=s;$('#setup').hidden=!s;note('');if(s&&!$('#nw').value)$('#nw').value=[...crypto.getRandomValues(new Uint8Array(12))].map((x,i)=>(i&&i%4===0?'-':'')+'abcdefghjkmnpqrstuvwxyz23456789z'[x&31]).join('')}
 $('#toset').onclick=()=>view(true);$('#tolog').onclick=()=>view(false);
@@ -348,23 +352,24 @@ $('#login').addEventListener('submit',async e=>{
     const r=await fetch('login.json?t='+Date.now(),{cache:'no-store'});
     if(r.status===404){note('الدخول ما انعد للحين. لو توك سويت الإعداد، انتظر دقيقتين وجرّب.',true);return}
     if(!r.ok)throw 0;
-    const l=await r.json(),k=await lock($('#u').value,$('#w').value,un64(l.salt),l.it);
-    let t;try{t=await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(l.iv)},k,un64(l.data))}catch(x){note('الاسم أو الرمز غلط.',true);return}
+    const l=await r.json(),w=$('#w').value;
+    if(!l.c&&!west($('#u').value)){$('#un').hidden=false;$('#u').focus();note('اكتب الاسم القديم هذي المرة بس، وبعدها الدخول بالرمز لحاله.');return}
+    const k=await lock(l.c?'':$('#u').value,w,un64(l.salt),l.it);
+    let t;try{t=await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(l.iv)},k,un64(l.data))}catch(x){note(l.c?'الرمز غلط.':'الاسم أو الرمز غلط.',true);return}
     key=new TextDecoder().decode(t);$('#w').value='';await start();
+    if(!l.c&&D){note('جاري حفظ الدخول الجديد…');try{await saveLogin(w);$('#un').hidden=true;$('#u').value='';note('تم. من الحين الدخول بالرمز فقط، بعد دقيقتين.')}catch(x){note('دخلت، بس ما قدرنا نحوّل الدخول للرمز فقط. نجرّب المرة الجاية.',true)}}
   }catch(x){note(why(x),true)}finally{busy=false}
 });
 $('#setup').addEventListener('submit',async e=>{
   e.preventDefault();if(busy)return;
-  const k=$('#key').value.replace(/[^\x21-\x7e]/g,''),u=west($('#nu').value),w=west($('#nw').value);
+  const k=$('#key').value.replace(/[^\x21-\x7e]/g,''),w=west($('#nw').value);
   if(!/^github_pat_\w{60,}$/.test(k)){note(k.startsWith('github_pat_')?'المفتاح ناقص. انسخه كامل من زر النسخ في قيت هب.':'هذا مو المفتاح المطلوب. المفتاح يبدأ بـ github_pat_ وتنسخه من قيت هب، وهو غير كلمة المرور.',true);return}
   if(w.length<10||!/\d/.test(w)||!/[^\d\s-]/.test(w)){note('الرمز ضعيف. خله 10 خانات أو أكثر، وفيه حروف وأرقام.',true);return}
   busy=true;note('جاري الحفظ…');key=k;
   try{
-    const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
-    const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},await lock(u,w,salt,ITER),enc.encode(k));
-    await commit([{path:'admin/login.json',b64:btoa(JSON.stringify({it:ITER,salt:to64(salt),iv:to64(iv),data:to64(data)}))}],()=>0,'تحديث دخول الموظف');
+    await saveLogin(w);
     $('#key').value='';$('#setup').hidden=true;await start();
-    note(`تم الإعداد، وأنت داخل الحين. أعطِ الموظف الاسم: ${u} والرمز: ${w}. يشتغل عنده بعد دقيقتين.`);
+    note(`تم الإعداد، وأنت داخل الحين. أعطِ الموظف الرمز: ${w}. يشتغل عنده بعد دقيقتين.`);
   }catch(x){key='';note(why(x),true)}finally{busy=false}
 });
 /* رابط جديد كل مرة، عشان المتجر ما ينفتح من نسخة قديمة محفوظة بالجوال */
