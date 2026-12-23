@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://api.github.com; img-src blob: https://shop.faraj.top https://raw.githubusercontent.com; media-src blob: https://shop.faraj.top https://raw.githubusercontent.com; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://api.github.com; img-src 'self' blob: https://shop.faraj.top https://raw.githubusercontent.com; media-src 'self' blob: https://shop.faraj.top https://raw.githubusercontent.com; form-action 'none'; base-uri 'none'">
 <title>إدارة موديلات إلينا</title>
 <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -24,7 +24,7 @@ header h1{font-size:18px;font-weight:600}
 header nav{display:flex;align-items:center;gap:14px}
 header button{min-height:44px;font-size:14px;color:#f1dde9}
 header a{display:flex;align-items:center;min-height:40px;padding:0 16px;border-radius:99px;background:#fff;color:var(--ink);font-size:14px;font-weight:600;text-decoration:none}
-.tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border-radius:14px;padding:4px;margin:16px 0}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);background:var(--soft);border-radius:14px;padding:4px;margin:16px 0}
 .tabs button{min-height:46px;border-radius:11px;font-weight:500}
 .tabs [aria-selected=true]{background:#fff;font-weight:600;color:var(--rose)}
 label,.lab{display:block;font-weight:500;margin:14px 0 6px}
@@ -71,6 +71,12 @@ dialog .has .del{width:auto;margin:0}
 .grid button{position:relative;aspect-ratio:3/4;border-radius:14px;overflow:hidden;background:var(--soft)}
 .grid img,.grid video{width:100%;height:100%;object-fit:cover;display:block}
 .grid span{position:absolute;bottom:6px;inset-inline-start:6px;background:rgba(43,15,36,.8);color:#fff;font-size:13px;line-height:1;padding:6px 9px;border-radius:99px}
+.ban{position:relative;width:min(100%,300px);aspect-ratio:390/690;margin:16px auto 0;border-radius:0 0 24px 24px;overflow:hidden;background:var(--ink)}
+.ban img,.ban video{width:100%;height:100%;object-fit:cover;object-position:center 25%;display:block}
+.ban:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(43,15,36,.28),rgba(43,15,36,0) 35%,rgba(43,15,36,.92) 88%)}
+.ban b{position:absolute;z-index:1;inset:auto 18px 22px;color:#fff;font-size:15px;font-weight:500}
+#banner .pri,#banner .sec2,#banner .del{margin-top:12px}
+#banner .del{width:100%}
 dialog{border:0;border-radius:22px;padding:18px;width:min(94vw,520px);max-height:92vh;margin:auto;color:var(--ink);background:var(--bg)}
 dialog::backdrop{background:rgba(43,15,36,.6)}
 dialog .pri,dialog .sec2,dialog .del{margin-top:12px}
@@ -101,7 +107,7 @@ dialog .del{width:100%}
   <button type="button" class="sec2" id="tolog" style="margin-top:10px">رجوع</button>
 </form>
 <div id="app" hidden>
-  <div class="tabs" role="tablist"><button role="tab" data-tab="add" aria-selected="true">إضافة موديل</button><button role="tab" data-tab="all" aria-selected="false">الموديلات</button></div>
+  <div class="tabs" role="tablist"><button role="tab" data-tab="add" aria-selected="true">إضافة موديل</button><button role="tab" data-tab="all" aria-selected="false">الموديلات</button><button role="tab" data-tab="banner" aria-selected="false">البانر</button></div>
   <section id="add">
     <label class="pick"><input id="files" type="file" accept="image/*,video/mp4,video/quicktime" multiple><span>+ اختر الصور<small>الصور اللي تختارها مع بعض تصير موديل واحد.</small></span></label>
     <div id="allsec" hidden><p class="lab">القسم لكل الموديلات</p><div class="chips" id="bulk"></div></div>
@@ -112,6 +118,7 @@ dialog .del{width:100%}
     <div class="chips" id="filter" style="margin-top:12px"></div>
     <div class="grid" id="grid"></div>
   </section>
+  <section id="banner" hidden></section>
 </div>
 <div id="note" role="status"></div>
 </main>
@@ -151,7 +158,7 @@ async function commit(files,change,msg){
     const d=await api('/contents/products.json?ref='+head,{raw:true});
     const res=change(d);
     const line=a=>a.map(x=>JSON.stringify(x)).join(',\n');
-    const text=`{\n"next":${d.next},\n"sections":[\n${line(d.sections)}\n],\n"products":[\n${line(d.products)}\n]\n}\n`;
+    const text=`{\n"next":${d.next},${d.banner?`\n"banner":${JSON.stringify(d.banner)},`:''}\n"sections":[\n${line(d.sections)}\n],\n"products":[\n${line(d.products)}\n]\n}\n`;
     const tree=await post('/git/trees',{base_tree:base,tree:[...files.map(f=>({path:f.path,mode:'100644',type:'blob',sha:f.sha})),{path:'products.json',mode:'100644',type:'blob',content:text}]});
     const c=await post('/git/commits',{message:msg,tree:tree.sha,parents:[head]});
     try{await post('/git/refs/heads/main',{sha:c.sha,force:false},'PATCH');D=d;return res}
@@ -189,7 +196,39 @@ async function vfile(f){
 }
 const fname=x=>`media/${Date.now().toString(36)}${Math.random().toString(36).slice(2,8)}.${x}`;
 
-function draw(){drawAdd();drawAll()}
+function draw(){drawAdd();drawAll();drawBan()}
+/* البانر: فيديو أو صورة أول صفحة المتجر */
+let nb=null,shown={};
+function drawBan(){
+  const b=D.banner,one=D.products.find(p=>p.n===1),now=nb||(b?{v:isV(b.f),url:shown[b.f]||'../'+b.f,poster:b.p&&(shown[b.p]||'../'+b.p)}:one&&{v:isV(one.f),url:src(one.f)});
+  $('#banner').innerHTML=`<div class="ban">${!now?'':now.v?`<video src="${esc(now.url)}#t=0.01" ${now.poster?`poster="${esc(now.poster)}"`:''} muted loop autoplay playsinline></video>`:`<img src="${esc(now.url)}" alt="">`}<b>${nb?'البانر الجديد، ما انتشر للحين':'البانر الحالي'}</b></div>`+
+  (nb?`<button type="button" class="pri" data-banpub>نشر البانر</button><button type="button" class="sec2" data-banno>إلغاء</button>`:'')+
+  `<label class="sec2 vid">${nb?'اختيار ملف ثاني':'تغيير البانر، فيديو أو صورة'}<input type="file" accept="image/*,video/mp4,video/quicktime" id="banf"></label><p class="hint" style="margin-top:8px">الأنسب تصوير بالطول. الفيديو لا يزيد عن ${MAXV} ميقا، ويشتغل بدون صوت.</p>`+
+  (b&&!nb?`<button type="button" class="del" data-banold>رجوع للبانر الأصلي</button>`:'');
+  const v=$('#banner video');if(v){v.muted=true;if(!$('#banner').hidden)v.play().catch(()=>{})}
+}
+/* لقطة من الفيديو تظهر لين يحمّل. لو ما قدر الجوال ياخذها نكمل بدونها */
+function snap(url){return Promise.race([new Promise(ok=>setTimeout(ok,5000)),new Promise(ok=>{
+  const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.onerror=()=>ok();
+  v.onloadeddata=()=>{v.currentTime=Math.min(.1,v.duration/2||0)};
+  v.onseeked=()=>{try{const k=Math.min(1,1100/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement('canvas');c.width=v.videoWidth*k;c.height=v.videoHeight*k;c.getContext('2d').drawImage(v,0,0,c.width,c.height);c.toBlob(b=>ok(b),'image/jpeg',.8)}catch(e){ok()}};
+  v.src=url;v.load()})])}
+$('#banner').addEventListener('change',async e=>{
+  const f=e.target.files&&e.target.files[0];if(!f||busy)return;busy=true;note('جاري التجهيز…');
+  try{
+    if(f.type.startsWith('video/')){const x=await vfile(f),b=await snap(x.url);nb={v:true,url:x.url,file:x};if(b){nb.poster=URL.createObjectURL(b);nb.pf={b64:await b64(b),path:fname('jpg')}}}
+    else nb={v:false,...await pfile(f)};
+    note('');
+  }catch(x){note(typeof x==='string'?x:`ما قدرنا نفتح ${f.name}`,true)}
+  busy=false;drawBan();
+});
+async function saveBan(val,files,msg,done){
+  busy=true;note('جاري الحفظ…');const bs=$('#banner').querySelectorAll('button,input');bs.forEach(b=>b.disabled=true);
+  try{await commit(files,d=>{if(val)d.banner=val;else delete d.banner},msg);
+    if(nb){shown[nb.file.path]=nb.url;if(nb.pf)shown[nb.pf.path]=nb.poster}
+    nb=null;busy=false;draw();note(done+' يظهر للعميلات خلال دقيقة أو دقيقتين.')}
+  catch(e){busy=false;bs.forEach(b=>b.disabled=false);note(why(e),true)}
+}
 function drawAdd(){
   $('#allsec').hidden=Q.length<2;$('#bulk').innerHTML=chips(cur,'data-bulk');
   $('#list').innerHTML=Q.map((q,i)=>`<article class="card" data-i="${i}"><div class="top">${med(q.pics[0].url,q.v)}<div><b>موديل جديد</b><span>${q.s?esc(D.sections.find(s=>s.k===q.s).name):'اختر القسم'}</span></div><button class="del" data-rm="${i}">إزالة</button></div>${q.v?'':strip(q.pics)}${q.pics.length>1?`<button type="button" class="del" data-split style="color:var(--rose)">افصلها، كل صورة موديل لحالها</button>`:''}<p class="lab">القسم</p><div class="chips">${chips(q.s,'data-one')}</div><label for="n${i}">رقم الموديل</label><input id="n${i}" data-f="n" type="text" inputmode="numeric" maxlength="9" placeholder="اتركه فاضي ونعطيه رقم تلقائي" value="${esc(q.n)}">${fields(q,i)}${q.v?'':vbox(q.vid&&q.vid.url)}</article>`).join('');
@@ -271,7 +310,10 @@ function edit(n){
 
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||b.closest('dialog')||busy)return;const d=b.dataset;
-  if(d.tab){document.querySelectorAll('[data-tab]').forEach(t=>t.setAttribute('aria-selected',t===b));$('#add').hidden=d.tab!=='add';$('#all').hidden=d.tab!=='all';note('');draw()}
+  if(d.tab){document.querySelectorAll('[data-tab]').forEach(t=>t.setAttribute('aria-selected',t===b));$('#add').hidden=d.tab!=='add';$('#all').hidden=d.tab!=='all';$('#banner').hidden=d.tab!=='banner';note('');draw()}
+  else if('banpub' in d){const v={f:nb.file.path};if(nb.pf)v.p=nb.pf.path;saveBan(v,[nb.file,...(nb.pf?[nb.pf]:[])],'تغيير البانر','انتشر البانر الجديد.')}
+  else if('banno' in d){nb=null;note('');drawBan()}
+  else if('banold' in d)saveBan(null,[],'رجوع للبانر الأصلي','رجع البانر الأصلي.')
   else if(d.bulk){cur=d.bulk;Q.forEach(q=>q.s=cur);drawAdd()}
   else if(d.one){Q[+b.closest('.card').dataset.i].s=d.one;drawAdd()}
   else if('split' in d){const i=+b.closest('.card').dataset.i,q=Q[i];Q.splice(i,1,...q.pics.map((x,j)=>({...q,pics:[x],n:j?'':q.n,vid:j?null:q.vid})));drawAdd()}
@@ -327,7 +369,7 @@ $('#setup').addEventListener('submit',async e=>{
   }catch(x){key='';note(why(x),true)}finally{busy=false}
 });
 $('#out').addEventListener('click',()=>{if(busy)return;forget();D=null;note('');start()});
-addEventListener('beforeunload',e=>{if(Q.length)e.preventDefault()});
+addEventListener('beforeunload',e=>{if(Q.length||nb)e.preventDefault()});
 start();
 </script>
 </body>

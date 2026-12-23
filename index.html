@@ -25,7 +25,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .name{font-family:"Aref Ruqaa",serif;font-weight:700;line-height:1.35}
 
 .hero{position:relative;height:min(82svh,760px);background:var(--ink);color:#fff;overflow:hidden;border-radius:0 0 34px 34px}
-.hero video{position:absolute;inset:0;object-position:center 25%;background:var(--ink)}
+.hero video,.hero>img{position:absolute;inset:0;object-position:center 25%;background:var(--ink)}
 .hero:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(43,15,36,.28),rgba(43,15,36,0) 35%,rgba(43,15,36,.92) 88%)}
 .hero-in{position:absolute;inset:auto 0 0;z-index:1;padding:0 22px 30px;max-width:1100px;margin:auto}
 .hero h1{font-size:clamp(60px,20vw,112px);line-height:1.6;margin-bottom:-6px}
@@ -195,7 +195,11 @@ const tile=(n,k)=>`<button class="tile" data-reel="${k}" data-n="${n}">${media(n
 $('#stories').innerHTML=Object.entries(S).filter(([,s])=>s.cover).map(([k,s])=>`<button class="story" data-go="sec" data-k="${k}"><span><img src="${url(s.cover)}" alt=""></span>${s.name}</button>`).join('');
 $('#secs').innerHTML=Object.entries(S).map(([k,s])=>`<section class="sec"><div class="sec-h"><h2 class="name">${s.name}</h2>${s.list.length>3?`<button data-go="sec" data-k="${k}">شوفي الكل (${s.list.length})</button>`:''}</div><div class="rail ${s.lay}">${s.list.slice(0,s.lay==='duo'?12:8).map(n=>tile(n,k)).join('')}</div></section>`).join('');
 document.querySelectorAll('[data-wa=hi]').forEach(a=>a.href=wa('مرحباً، عندي استفسار'));
-const hv=$('#hv');if(P[94])hv.poster=url(94);if(P[1]&&isV(1)){hv.src=url(1);$('.hv').hidden=false}
+const hv=$('#hv'),B=D.banner,hb=$('.hv');
+if(B){const u=f=>new URL(f,location.origin+location.pathname).href;
+  if(/\.(mp4|mov|webm)$/i.test(B.f)){if(B.p)hv.poster=u(B.p);hv.src=u(B.f)+'#t=0.01';hb.hidden=false;delete hb.dataset.reel;hb.dataset.hplay=''}
+  else{const i=new Image;i.alt='';i.src=u(B.f);hv.hidden=true;hv.after(i)}}
+else{if(P[94])hv.poster=url(94);if(P[1]&&isV(1)){hv.src=url(1);hb.hidden=false}}
 if(!matchMedia('(prefers-reduced-motion:reduce)').matches)hv.play().catch(()=>{});
 
 function count(){const c=$('#cnt');c.hidden=!fav.length;c.textContent=fav.length}
@@ -265,6 +269,7 @@ function slide(n){
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if('back' in d)history.back();
+  else if('hplay' in d)hv.play().catch(()=>{});
   else if(d.reel)go({v:'reel',k:d.reel,n:+d.n||listOf(d.reel)[0],list:d.reel==='fav'?[...fav]:null});
   else if(d.go==='home'){if((history.state?.v||'home')==='home')scrollTo(0,0);else go({v:'home'})}
   else if(d.go)go({v:d.go,k:d.k});
