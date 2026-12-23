@@ -101,8 +101,8 @@ dialog .del{width:100%}
   <p class="hint">تسويه مرة وحدة، وبعدها الموظف يدخل بالرمز.</p>
   <label for="key">1. مفتاح قيت هب</label>
   <div style="display:flex;gap:8px"><input id="key" class="dots" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required placeholder="github_pat_"><button type="button" class="sec2" id="paste" style="width:90px;flex:none">لصق</button></div>
-  <label for="nw">2. الرمز</label><input id="nw" type="text" autocomplete="off" autocapitalize="none" required maxlength="80">
-  <p class="hint">اقترحنا لك رمز قوي. تقدر تغيّره، بس لا يقل عن 10 خانات وفيه حروف وأرقام.</p>
+  <label for="nw">2. الرمز</label><input id="nw" type="text" autocomplete="off" autocapitalize="none" required maxlength="120">
+  <p class="hint">اقترحنا لك رمز قوي. تقدر تغيّره لجملة من 4 كلمات أو أكثر، أو 14 خانة فيها حروف وأرقام.</p>
   <button class="pri" style="margin-top:16px">حفظ</button>
   <button type="button" class="sec2" id="tolog" style="margin-top:10px">رجوع</button>
 </form>
@@ -339,6 +339,11 @@ async function lock(u,w,salt,it){
   const m=await crypto.subtle.importKey('raw',enc.encode(JSON.stringify([west(u).toLowerCase(),west(w)])),'PBKDF2',false,['deriveKey']);
   return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:it},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
 }
+/* login.json مكشوف للجميع، فقوة الرمز هي الحماية */
+function strong(w){
+  const ws=[...new Set(w.toLowerCase().split(/[\s-]+/).filter(x=>x.length>1))];
+  return new Set(w).size>=7&&(ws.length>=4&&w.length>=16||w.length>=14&&/\d/.test(w)&&/[^\d\s-]/.test(w));
+}
 async function saveLogin(w){
   const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
   const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},await lock('',w,salt,ITER),enc.encode(key));
@@ -362,6 +367,7 @@ $('#login').addEventListener('submit',async e=>{
     const k=await lock(l.c?'':$('#u').value,w,un64(l.salt),l.it);
     let t;try{t=await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(l.iv)},k,un64(l.data))}catch(x){note(l.c?'الرمز غلط.':'الاسم أو الرمز غلط.',true);return}
     key=new TextDecoder().decode(t);$('#w').value='';await start();
+    if(D&&!strong(west(w)))note('رمزك ضعيف. لصاحب المتجر: اضغط خروج، ثم إعداد الدخول، وحط رمز أقوى.',true);
     if(!l.c&&D){note('جاري حفظ الدخول الجديد…');try{await saveLogin(w);$('#un').hidden=true;$('#u').value='';note('تم. من الحين الدخول بالرمز فقط، بعد دقيقتين.')}catch(x){note('دخلت، بس ما قدرنا نحوّل الدخول للرمز فقط. نجرّب المرة الجاية.',true)}}
   }catch(x){note(why(x),true)}finally{busy=false}
 });
@@ -369,7 +375,7 @@ $('#setup').addEventListener('submit',async e=>{
   e.preventDefault();if(busy)return;
   const k=$('#key').value.replace(/[^\x21-\x7e]/g,''),w=west($('#nw').value);
   if(!/^github_pat_\w{60,}$/.test(k)){note(k.startsWith('github_pat_')?'المفتاح ناقص. انسخه كامل من زر النسخ في قيت هب.':'هذا مو المفتاح المطلوب. المفتاح يبدأ بـ github_pat_ وتنسخه من قيت هب، وهو غير كلمة المرور.',true);return}
-  if(w.length<10||!/\d/.test(w)||!/[^\d\s-]/.test(w)){note('الرمز ضعيف. خله 10 خانات أو أكثر، وفيه حروف وأرقام.',true);return}
+  if(!strong(w)){note('الرمز ضعيف. اكتب جملة من 4 كلمات أو أكثر، أو 14 خانة فيها حروف وأرقام.',true);return}
   busy=true;note('جاري الحفظ…');key=k;
   try{
     await saveLogin(w);
