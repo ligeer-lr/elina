@@ -296,7 +296,7 @@ addEventListener('resize',()=>{const s=$('.reel-s');if(s&&history.state?.n)s.scr
 
 count();
 const m=location.hash.match(/^#m-(\d+)$/);
-history.replaceState({v:'home'},'',location.pathname+location.search);
+history.replaceState({v:'home'},'',location.pathname+(/^\?t=\d+$/.test(location.search)?'':location.search));
 if(m&&ALL.includes(+m[1])){const n=+m[1];go({v:'reel',k:Object.keys(S).find(k=>S[k].list.includes(n)),n})}else show();
 </script>
 </body>

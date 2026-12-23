@@ -368,6 +368,8 @@ $('#setup').addEventListener('submit',async e=>{
     note(`تم الإعداد، وأنت داخل الحين. أعطِ الموظف الاسم: ${u} والرمز: ${w}. يشتغل عنده بعد دقيقتين.`);
   }catch(x){key='';note(why(x),true)}finally{busy=false}
 });
+/* رابط جديد كل مرة، عشان المتجر ما ينفتح من نسخة قديمة محفوظة بالجوال */
+const shop=$('header a'),fresh=()=>{shop.href='../?t='+Date.now()};fresh();['pointerdown','click'].forEach(e=>shop.addEventListener(e,fresh));
 $('#out').addEventListener('click',()=>{if(busy)return;forget();D=null;note('');start()});
 addEventListener('beforeunload',e=>{if(Q.length||nb)e.preventDefault()});
 start();
