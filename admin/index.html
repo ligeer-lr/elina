@@ -28,6 +28,7 @@ header a{display:flex;align-items:center;min-height:40px;padding:0 16px;border-r
 .tabs button{min-height:46px;border-radius:11px;font-weight:500}
 .tabs [aria-selected=true]{background:#fff;font-weight:600;color:var(--rose)}
 label,.lab{display:block;font-weight:500;margin:14px 0 6px}
+.dots{-webkit-text-security:disc}
 input[type=text],input[type=password],input[type=search]{width:100%;height:50px;border:1px solid var(--line);border-radius:12px;background:#fff;padding:0 14px;font-size:16px}
 .pri{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;border-radius:14px;background:var(--rose);color:#fff;font-weight:600;font-size:17px}
 .sec2{width:100%;min-height:50px;border-radius:14px;border:1px solid var(--line);background:#fff;font-weight:500}
@@ -89,7 +90,7 @@ dialog .del{width:100%}
 <header><div><h1>إدارة موديلات إلينا</h1><nav><a href="../" target="_blank" rel="noopener">فتح المتجر</a><button id="out" hidden>خروج</button></nav></div></header>
 <main>
 <form id="login" hidden>
-  <label for="w">الرمز</label><input id="w" type="password" autocomplete="current-password" required>
+  <label for="w">الرمز</label><input id="w" class="dots" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required>
   <div id="un" hidden><label for="u">الاسم، آخر مرة نطلبه</label><input id="u" type="text" autocomplete="off" autocapitalize="none"></div>
   <p class="hint">تكتبه مرة وحدة، والجوال يتذكرك. لا تفتح الصفحة من جهاز مشترك.</p>
   <button class="pri" style="margin-top:16px">دخول</button>
@@ -99,7 +100,7 @@ dialog .del{width:100%}
   <h2 style="font-size:20px;margin-top:18px">إعداد الدخول</h2>
   <p class="hint">تسويه مرة وحدة، وبعدها الموظف يدخل بالرمز.</p>
   <label for="key">1. مفتاح قيت هب</label>
-  <div style="display:flex;gap:8px"><input id="key" type="password" autocomplete="off" required placeholder="github_pat_"><button type="button" class="sec2" id="paste" style="width:90px;flex:none">لصق</button></div>
+  <div style="display:flex;gap:8px"><input id="key" class="dots" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required placeholder="github_pat_"><button type="button" class="sec2" id="paste" style="width:90px;flex:none">لصق</button></div>
   <label for="nw">2. الرمز</label><input id="nw" type="text" autocomplete="off" autocapitalize="none" required maxlength="80">
   <p class="hint">اقترحنا لك رمز قوي. تقدر تغيّره، بس لا يقل عن 10 خانات وفيه حروف وأرقام.</p>
   <button class="pri" style="margin-top:16px">حفظ</button>
@@ -347,12 +348,16 @@ function view(s){$('#login').hidden=s;$('#setup').hidden=!s;note('');if(s&&!$('#
 $('#toset').onclick=()=>view(true);$('#tolog').onclick=()=>view(false);
 $('#paste').onclick=async()=>{try{$('#key').value=(await navigator.clipboard.readText()).trim();note($('#key').value?'':'ما فيه شي منسوخ.',true)}catch(e){note('الجوال ما سمح باللصق من الزر. اضغط مطولاً على الخانة واختر لصق.',true)}};
 $('#login').addEventListener('submit',async e=>{
-  e.preventDefault();if(busy)return;busy=true;note('جاري الدخول…');
+  e.preventDefault();if(busy)return;
+  /* لو انكتب مفتاح قيت هب مكان الرمز، نوديه لاختيار رمز جديد بنفس المفتاح */
+  const gk=$('#w').value.replace(/[^\x21-\x7e]/g,'');
+  if(gk.startsWith('github_pat_')){$('#w').value='';$('#key').value=gk;view(true);note('اللي بالخانة كان مفتاح قيت هب، مو الرمز. اكتب رمز جديد تحت واضغط حفظ.');$('#nw').focus();return}
+  busy=true;note('جاري الدخول…');
   try{
     const r=await fetch('login.json?t='+Date.now(),{cache:'no-store'});
     if(r.status===404){note('الدخول ما انعد للحين. لو توك سويت الإعداد، انتظر دقيقتين وجرّب.',true);return}
     if(!r.ok)throw 0;
-    const l=await r.json(),w=$('#w').value;
+    const l=await r.json(),w=$('#w').value;if(l.c)$('#un').hidden=true;
     if(!l.c&&!west($('#u').value)){$('#un').hidden=false;$('#u').focus();note('اكتب الاسم القديم هذي المرة بس، وبعدها الدخول بالرمز لحاله.');return}
     const k=await lock(l.c?'':$('#u').value,w,un64(l.salt),l.it);
     let t;try{t=await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(l.iv)},k,un64(l.data))}catch(x){note(l.c?'الرمز غلط.':'الاسم أو الرمز غلط.',true);return}
