@@ -85,7 +85,7 @@ nav em{position:absolute;top:7px;inset-inline-start:calc(50% + 6px);background:v
 .reel-s::-webkit-scrollbar{display:none}
 .slide{position:relative;height:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden}
 .slide .blur{position:absolute;inset:-30px;width:calc(100% + 60px);height:calc(100% + 60px);filter:blur(24px) brightness(.45);background:none}
-.shot{position:absolute;inset:0 0 calc(148px + var(--safe));display:block}
+.shot{position:absolute;inset:calc(70px + env(safe-area-inset-top,0px)) 0 calc(148px + var(--safe));display:block}
 .shot img,.shot video{object-fit:contain;background:none}
 .shot.zoom{overflow:auto;z-index:3;background:#170712}
 .shot.zoom img{width:230%;max-width:none;height:auto}
@@ -118,7 +118,11 @@ nav em{position:absolute;top:7px;inset-inline-start:calc(50% + 6px);background:v
 .side{position:absolute;z-index:4;inset-inline-end:12px;bottom:calc(164px + var(--safe));display:grid;gap:12px}
 .side button,.x{width:50px;height:50px;border-radius:50%;background:rgba(43,15,36,.72);color:#fff;display:grid;place-items:center}
 .x{position:absolute;z-index:5;top:calc(12px + env(safe-area-inset-top,0px));inset-inline-start:12px}
-.pos{position:absolute;z-index:5;top:calc(22px + env(safe-area-inset-top,0px));left:16px;background:rgba(43,15,36,.72);border-radius:99px;padding:3px 13px;font-size:14px;font-variant-numeric:tabular-nums}
+.cats{position:absolute;z-index:5;top:calc(12px + env(safe-area-inset-top,0px));inset-inline:70px 0;display:flex;gap:8px;overflow-x:auto;padding:3px 3px 3px 14px;scrollbar-width:none;overscroll-behavior-x:contain}
+.cats::-webkit-scrollbar{display:none}
+.cats button{flex:none;min-height:44px;padding:0 16px;border-radius:99px;background:rgba(43,15,36,.72);color:#fff;font-size:15px;white-space:nowrap}
+.cats [aria-pressed=true]{background:#fff;color:var(--ink);font-weight:600}
+.pos{position:absolute;z-index:5;top:calc(78px + env(safe-area-inset-top,0px));left:12px;background:rgba(43,15,36,.72);border-radius:99px;padding:3px 13px;font-size:14px;font-variant-numeric:tabular-nums}
 .on svg{fill:#ff5c9d;stroke:#ff5c9d}
 .bad{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:40px}
 .toast{position:fixed;z-index:99;inset:auto 0 calc(var(--nav) + var(--safe) + 90px);margin:auto;width:max-content;max-width:88vw;background:#fff;color:var(--ink);border-radius:99px;padding:9px 20px;font-size:14px;box-shadow:0 6px 24px rgba(43,15,36,.3)}
@@ -233,8 +237,8 @@ function openReel(st){
   const r=$('#reel');R=st.list||listOf(st.k);let i=Math.max(0,R.indexOf(st.n));
   if(r.hidden)opener=document.activeElement;
   r.hidden=false;hv.pause();
-  r.innerHTML=`<button class="x" data-back aria-label="إغلاق">${ico('x')}</button><div class="pos" dir="ltr"></div><div class="reel-s" tabindex="0">${R.map((n,j)=>`<article class="slide" data-i="${j}"></article>`).join('')}</div>`;
-  const s=r.querySelector('.reel-s');s.scrollTop=i*s.clientHeight;s.focus({preventScroll:true});
+  r.innerHTML=`<button class="x" data-back aria-label="إغلاق">${ico('x')}</button><div class="cats" role="group" aria-label="الأقسام">${[...(st.k==='fav'?[['fav','مفضلتي']]:[]),['all','الكل'],...Object.entries(S).map(([k,s])=>[k,s.name])].map(([k,t])=>`<button data-cat="${k}" aria-pressed="${k===st.k}">${t}</button>`).join('')}</div><div class="pos" dir="ltr"></div><div class="reel-s" tabindex="0">${R.map((n,j)=>`<article class="slide" data-i="${j}"></article>`).join('')}</div>`;
+  const s=r.querySelector('.reel-s');s.scrollTop=i*s.clientHeight;r.querySelector('.cats [aria-pressed=true]')?.scrollIntoView({inline:'center',block:'nearest'});s.focus({preventScroll:true});
   obs?.disconnect();
   obs=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)at(+e.target.dataset.i)}),{root:s,threshold:.6});
   s.querySelectorAll('.slide').forEach(x=>obs.observe(x));at(i);
@@ -269,6 +273,7 @@ function slide(n){
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if('back' in d)history.back();
+  else if(d.cat){const L=d.cat==='fav'?[...fav]:null,x={v:'reel',k:d.cat,n:(L||listOf(d.cat))[0],list:L};if(x.n){history.replaceState(x,'','#m-'+pad(x.n));openReel(x)}}
   else if('hplay' in d)hv.play().catch(()=>{});
   else if(d.reel)go({v:'reel',k:d.reel,n:+d.n||listOf(d.reel)[0],list:d.reel==='fav'?[...fav]:null});
   else if(d.go==='home'){if((history.state?.v||'home')==='home')scrollTo(0,0);else go({v:'home'})}
